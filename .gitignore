@@ -6,6 +6,9 @@ __pycache__/
 # C extensions
 *.so
 
+# Node.js
+node_modules/
+
 # Distribution / packaging
 .Python
 build/
@@ -158,6 +161,10 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+.env.*
+!.env.example
+.venv/
+*.pyc
 
 # Conda environments
 conda-meta/
