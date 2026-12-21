@@ -10,3 +10,5 @@ class AgentResponse(BaseModel):
     execution_status: str
     response: str
     delegations: list[dict]
+    tool_results: list[dict] = []
+    audit_receipts: list[dict] = []

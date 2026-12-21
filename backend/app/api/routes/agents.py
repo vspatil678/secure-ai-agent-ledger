@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 from fastapi import APIRouter
-
+from audit.receipts import audit_log
 from agents.orchestration.graph import create_agent_graph
 from backend.app.models.agent import AgentRequest, AgentResponse
 
@@ -29,4 +29,7 @@ def execute_agent(request: AgentRequest):
         execution_status=result["execution_status"],
         response=result["response"],
         delegations=result["delegations"],
+        tool_results=result.get("tool_results", []),
+        audit_receipts=audit_log.get_workflow(result["workflow_id"]),
     )
+

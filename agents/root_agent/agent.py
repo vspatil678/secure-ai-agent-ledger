@@ -17,14 +17,14 @@ def root_plan(state: dict) -> dict:
         parent_agent_id=ROOT_AGENT_ID,
         agent_id=RESEARCH_AGENT_ID,
         task="Gather background facts for the user request",
-        allowed_actions=["llm.generate"],
+        allowed_actions=["llm.generate", "text.word_count"],
     )
     analysis = DelegationRecord(
         workflow_id=workflow_id,
         parent_agent_id=ROOT_AGENT_ID,
         agent_id=ANALYSIS_AGENT_ID,
         task="Analyze the research notes",
-        allowed_actions=["llm.generate"],
+        allowed_actions=["llm.generate", "text.word_count"],
     )
 
     return {
