@@ -2,6 +2,7 @@ import agents.analysis_agent.agent as analysis_mod
 import agents.research_agent.agent as research_mod
 import agents.root_agent.agent as root_mod
 from agents.orchestration.graph import create_agent_graph
+from authorization.delegation_signing import verify_delegation
 
 
 class FakeMessage:
@@ -38,3 +39,4 @@ def test_delegation_flow(monkeypatch):
         assert d["workflow_id"] == "wf-1"
         assert d["parent_agent_id"] == "root-agent"
         assert d["delegation_id"]
+        assert all(verify_delegation(d) for d in result["delegations"])

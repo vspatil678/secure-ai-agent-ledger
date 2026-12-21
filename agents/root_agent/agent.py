@@ -3,8 +3,11 @@ from agents.models.delegation import DelegationRecord
 from agents.research_agent.agent import RESEARCH_AGENT_ID
 from backend.app.core.config import settings
 from llm.factory import create_llm
+from authorization.delegation_signing import sign_delegation
+from authorization.identity import key_registry
 
 ROOT_AGENT_ID = "root-agent"
+key_registry.register(ROOT_AGENT_ID)
 
 def root_plan(state: dict) -> dict:
     workflow_id = state["workflow_id"]
@@ -25,7 +28,10 @@ def root_plan(state: dict) -> dict:
     )
 
     return {
-        "delegations": [research.model_dump(), analysis.model_dump()],
+        "delegations": [
+            sign_delegation(r.model_dump(), ROOT_AGENT_ID)
+            for r in (research, analysis)
+        ],
         "execution_status": "running",
     }
 

@@ -14,3 +14,5 @@ class DelegationRecord(BaseModel):
     timestamp_utc: str = Field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
+    signer_id: str = ""
+    signature: str = ""
