@@ -1,8 +1,13 @@
-# This structure tracks the execution of each workflow
-from typing import TypedDict
+import operator
+from typing import Annotated, TypedDict
+
 
 class AgentState(TypedDict):
     workflow_id: str
     user_input: str
+    research_output: str
+    analysis_output: str
     response: str
     execution_status: str
+    delegations: Annotated[list[dict], operator.add] 
+    # Annotated[..., operator.add] tells LangGraph to append to delegations instead of overwriting it.

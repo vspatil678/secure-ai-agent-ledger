@@ -9,3 +9,4 @@ class AgentResponse(BaseModel):
     workflow_id: str
     execution_status: str
     response: str
+    delegations: list[dict]

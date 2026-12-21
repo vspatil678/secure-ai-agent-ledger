@@ -10,14 +10,16 @@ router = APIRouter(prefix="/agents", tags=["Agents"])
 
 workflow = create_agent_graph()
 
-
 @router.post("/execute", response_model=AgentResponse)
 def execute_agent(request: AgentRequest):
     initial_state = {
         "workflow_id": str(uuid4()),
         "user_input": request.prompt,
+        "research_output": "",
+        "analysis_output": "",
         "response": "",
-        "execution_status": "pending"
+        "execution_status": "pending",
+        "delegations": [],
     }
 
     result = workflow.invoke(initial_state)
@@ -25,5 +27,6 @@ def execute_agent(request: AgentRequest):
     return AgentResponse(
         workflow_id=result["workflow_id"],
         execution_status=result["execution_status"],
-        response=result["response"]
+        response=result["response"],
+        delegations=result["delegations"],
     )
