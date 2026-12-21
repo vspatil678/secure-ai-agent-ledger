@@ -1,0 +1,29 @@
+from uuid import uuid4
+
+from fastapi import APIRouter
+
+from agents.orchestration.graph import create_agent_graph
+from backend.app.models.agent import AgentRequest, AgentResponse
+
+
+router = APIRouter(prefix="/agents", tags=["Agents"])
+
+workflow = create_agent_graph()
+
+
+@router.post("/execute", response_model=AgentResponse)
+def execute_agent(request: AgentRequest):
+    initial_state = {
+        "workflow_id": str(uuid4()),
+        "user_input": request.prompt,
+        "response": "",
+        "execution_status": "pending"
+    }
+
+    result = workflow.invoke(initial_state)
+
+    return AgentResponse(
+        workflow_id=result["workflow_id"],
+        execution_status=result["execution_status"],
+        response=result["response"]
+    )
