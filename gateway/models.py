@@ -1,10 +1,11 @@
 from typing import Literal
-
+from uuid import uuid4
 from pydantic import BaseModel, Field
 
 
 class ToolRequest(BaseModel):
     workflow_id: str
+    request_id: str = Field(default_factory=lambda: str(uuid4()))
     agent_id: str
     delegation: dict
     action: str

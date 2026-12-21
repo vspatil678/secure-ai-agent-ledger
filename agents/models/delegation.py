@@ -1,7 +1,19 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from uuid import uuid4
 
 from pydantic import BaseModel, Field
+
+DEFAULT_TTL_MINUTES = 15
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _default_expiry() -> str:
+    return (
+        datetime.now(timezone.utc) + timedelta(minutes=DEFAULT_TTL_MINUTES)
+    ).isoformat()
 
 
 class DelegationRecord(BaseModel):
@@ -11,8 +23,7 @@ class DelegationRecord(BaseModel):
     agent_id: str
     task: str
     allowed_actions: list[str]
-    timestamp_utc: str = Field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
-    )
+    timestamp_utc: str = Field(default_factory=_now_iso)
+    expires_at_utc: str = Field(default_factory=_default_expiry)
     signer_id: str = ""
     signature: str = ""
