@@ -1,0 +1,108 @@
+from agents.models.delegation import DelegationRecord
+from authorization.delegation_signing import sign_delegation
+from authorization.identity import key_registry
+from gateway.models import ToolRequest
+from gateway.secure_gateway import ToolGateway
+from gateway.tools import ToolRegistry
+
+key_registry.register("root-agent")
+key_registry.register("research-agent")
+
+
+def make_delegation(
+    agent_id="research-agent",
+    workflow_id="wf-1",
+    actions=("text.word_count",),
+    signer="root-agent",
+):
+    record = DelegationRecord(
+        workflow_id=workflow_id,
+        parent_agent_id="root-agent",
+        agent_id=agent_id,
+        task="test",
+        allowed_actions=list(actions),
+    ).model_dump()
+    return sign_delegation(record, signer)
+
+
+def make_request(delegation, action="text.word_count", agent_id="research-agent",
+                 workflow_id="wf-1", arguments=None):
+    return ToolRequest(
+        workflow_id=workflow_id,
+        agent_id=agent_id,
+        delegation=delegation,
+        action=action,
+        arguments=arguments if arguments is not None else {"text": "one two three four"},
+    )
+
+
+def test_valid_request_executes():
+    result = ToolGateway().execute(make_request(make_delegation()))
+    assert result.status == "executed"
+    assert result.output == {"word_count": 4}
+
+
+def test_tampered_permissions_denied():
+    delegation = make_delegation(actions=("llm.generate",))
+    delegation["allowed_actions"].append("text.word_count")
+    result = ToolGateway().execute(make_request(delegation))
+    assert result.reason_code == "INVALID_SIGNATURE"
+
+
+def test_unsigned_delegation_denied():
+    delegation = make_delegation()
+    delegation["signature"] = ""
+    result = ToolGateway().execute(make_request(delegation))
+    assert result.reason_code == "INVALID_SIGNATURE"
+
+
+def test_action_not_allowed_denied():
+    delegation = make_delegation(actions=("llm.generate",))
+    result = ToolGateway().execute(make_request(delegation))
+    assert result.status == "denied"
+    assert result.reason_code == "ACTION_NOT_ALLOWED"
+
+
+def test_unknown_tool_denied():
+    delegation = make_delegation(actions=("tool.nonexistent",))
+    result = ToolGateway().execute(make_request(delegation, action="tool.nonexistent"))
+    assert result.reason_code == "UNKNOWN_TOOL"
+
+
+def test_agent_mismatch_denied():
+    delegation = make_delegation(agent_id="analysis-agent")
+    result = ToolGateway().execute(make_request(delegation, agent_id="research-agent"))
+    assert result.reason_code == "AGENT_MISMATCH"
+
+
+def test_workflow_mismatch_denied():
+    delegation = make_delegation(workflow_id="wf-1")
+    result = ToolGateway().execute(make_request(delegation, workflow_id="wf-other"))
+    assert result.reason_code == "WORKFLOW_MISMATCH"
+
+
+def test_untrusted_issuer_denied():
+    delegation = make_delegation(signer="research-agent")
+    result = ToolGateway().execute(make_request(delegation))
+    assert result.reason_code == "UNTRUSTED_ISSUER"
+
+
+def test_invalid_arguments_return_error():
+    result = ToolGateway().execute(
+        make_request(make_delegation(), arguments={"text": 123})
+    )
+    assert result.status == "error"
+    assert result.reason_code == "INVALID_ARGUMENTS"
+
+
+def test_denied_request_never_runs_tool():
+    calls = []
+    registry = ToolRegistry()
+    registry.register("test.spy", lambda args: calls.append(1) or {})
+    gateway = ToolGateway(registry=registry)
+
+    delegation = make_delegation(actions=("text.word_count",))
+    result = gateway.execute(make_request(delegation, action="test.spy"))
+
+    assert result.status == "denied"
+    assert calls == []
