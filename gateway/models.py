@@ -8,6 +8,7 @@ class ToolRequest(BaseModel):
     request_id: str = Field(default_factory=lambda: str(uuid4()))
     agent_id: str
     delegation: dict
+    delegation_chain: list[dict] = Field(default_factory=list)
     action: str
     arguments: dict = Field(default_factory=dict)
 

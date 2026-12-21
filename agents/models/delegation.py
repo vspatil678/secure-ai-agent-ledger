@@ -25,5 +25,6 @@ class DelegationRecord(BaseModel):
     allowed_actions: list[str]
     timestamp_utc: str = Field(default_factory=_now_iso)
     expires_at_utc: str = Field(default_factory=_default_expiry)
+    parent_delegation_id: str = ""
     signer_id: str = ""
     signature: str = ""

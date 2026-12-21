@@ -3,8 +3,8 @@ from datetime import datetime, timezone
 from typing import Callable
 
 from audit.receipts import AuditLog, audit_log as default_audit_log
+from authorization.chain import validate_chain
 from authorization.crypto import canonical_bytes, sha256_hex
-from authorization.delegation_signing import verify_delegation
 from authorization.revocation import RevocationList, revocation_list as default_revocations
 from gateway.models import ToolRequest, ToolResult
 from gateway.tools import ToolRegistry, default_registry
@@ -49,6 +49,10 @@ class ToolGateway:
 
     def execute(self, request: ToolRequest) -> ToolResult:
         delegation_id = str(request.delegation.get("delegation_id", ""))
+        chain_ids = [
+            str(link.get("delegation_id", ""))
+            for link in [*request.delegation_chain, request.delegation]
+        ]
 
         # 1. Intent receipt BEFORE anything else. If it cannot be written, do nothing.
         try:
@@ -58,6 +62,7 @@ class ToolGateway:
                 {
                     "agent_id": request.agent_id,
                     "delegation_id": delegation_id,
+                    "delegation_chain_ids": chain_ids,
                     "action": request.action,
                     "request_hash": sha256_hex(canonical_bytes(request.arguments)),
                 },
@@ -88,40 +93,22 @@ class ToolGateway:
 
         return result
 
-    def _expiry_check(self, delegation: dict) -> str | None:
-        """Return a denial code, or None if the delegation is still valid."""
-        raw = delegation.get("expires_at_utc")
-        if not isinstance(raw, str) or not raw:
-            return "INVALID_EXPIRY"
-        try:
-            expires_at = datetime.fromisoformat(raw)
-        except ValueError:
-            return "INVALID_EXPIRY"
-        if expires_at.tzinfo is None:
-            return "INVALID_EXPIRY"
-        if self._now() >= expires_at:
-            return "DELEGATION_EXPIRED"
-        return None
-
     def _authorize_and_run(self, request: ToolRequest, delegation_id: str) -> ToolResult:
-        delegation = request.delegation
+        chain = [*request.delegation_chain, request.delegation]
 
-        if not verify_delegation(delegation):
-            return self._deny("INVALID_SIGNATURE")
-        if delegation.get("signer_id") not in self._trusted_issuers:
-            return self._deny("UNTRUSTED_ISSUER")
-        if delegation.get("agent_id") != request.agent_id:
-            return self._deny("AGENT_MISMATCH")
-        if delegation.get("workflow_id") != request.workflow_id:
-            return self._deny("WORKFLOW_MISMATCH")
+        denial = validate_chain(
+            chain,
+            request_agent_id=request.agent_id,
+            request_workflow_id=request.workflow_id,
+            trusted_issuers=self._trusted_issuers,
+            revocations=self._revocations,
+            now=self._now(),
+        )
+        if denial:
+            return self._deny(denial)
 
-        expiry_problem = self._expiry_check(delegation)
-        if expiry_problem:
-            return self._deny(expiry_problem)
-        if self._revocations.is_revoked(delegation_id):
-            return self._deny("DELEGATION_REVOKED")
-
-        if request.action not in delegation.get("allowed_actions", []):
+        # Effective permissions are the leaf's, which are a subset of every ancestor's.
+        if request.action not in request.delegation.get("allowed_actions", []):
             return self._deny("ACTION_NOT_ALLOWED")
 
         # Replay check comes after authorization, so unauthenticated callers
