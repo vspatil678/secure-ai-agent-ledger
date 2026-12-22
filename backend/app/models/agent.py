@@ -13,3 +13,4 @@ class AgentResponse(BaseModel):
     tool_results: list[dict] = []
     audit_receipts: list[dict] = []
     sub_delegations: list[dict] = []
+    batches: list[dict] = []

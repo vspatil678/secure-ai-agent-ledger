@@ -1,5 +1,5 @@
 from uuid import uuid4
-
+from audit.batches import batch_store
 from fastapi import APIRouter
 from audit.receipts import audit_log
 from agents.orchestration.graph import create_agent_graph
@@ -24,14 +24,17 @@ def execute_agent(request: AgentRequest):
     }
 
     result = workflow.invoke(initial_state)
+    workflow_id = result["workflow_id"]
+    batch_store.seal(workflow_id)
 
     return AgentResponse(
-        workflow_id=result["workflow_id"],
+        workflow_id=workflow_id,
         execution_status=result["execution_status"],
         response=result["response"],
         delegations=result["delegations"],
+        sub_delegations=result.get("sub_delegations", []),
         tool_results=result.get("tool_results", []),
-        audit_receipts=audit_log.get_workflow(result["workflow_id"]),
-        sub_delegations=result.get("sub_delegations", [])
+        audit_receipts=audit_log.get_workflow(workflow_id),
+        batches=batch_store.get_batches(workflow_id),
     )
 
