@@ -20,6 +20,7 @@ def execute_agent(request: AgentRequest):
         "response": "",
         "execution_status": "pending",
         "delegations": [],
+        "sub_delegations": []
     }
 
     result = workflow.invoke(initial_state)
@@ -31,5 +32,6 @@ def execute_agent(request: AgentRequest):
         delegations=result["delegations"],
         tool_results=result.get("tool_results", []),
         audit_receipts=audit_log.get_workflow(result["workflow_id"]),
+        sub_delegations=result.get("sub_delegations", [])
     )
 

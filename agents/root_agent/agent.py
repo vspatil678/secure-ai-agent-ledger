@@ -5,6 +5,7 @@ from backend.app.core.config import settings
 from llm.factory import create_llm
 from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
+from authorization.issuance import record_issuance
 
 ROOT_AGENT_ID = "root-agent"
 key_registry.register(ROOT_AGENT_ID)
@@ -27,13 +28,13 @@ def root_plan(state: dict) -> dict:
         allowed_actions=["llm.generate", "text.word_count"],
     )
 
-    return {
-        "delegations": [
-            sign_delegation(r.model_dump(), ROOT_AGENT_ID)
-            for r in (research, analysis)
-        ],
-        "execution_status": "running",
-    }
+    signed = [
+        sign_delegation(r.model_dump(), ROOT_AGENT_ID) for r in (research, analysis)
+    ]
+    for delegation in signed:
+        record_issuance(delegation)
+
+    return {"delegations": signed, "execution_status": "running"}
 
 
 def root_finalize(state: dict) -> dict:

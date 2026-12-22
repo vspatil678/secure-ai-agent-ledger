@@ -27,6 +27,7 @@ def test_delegation_flow(monkeypatch):
         "response": "",
         "execution_status": "pending",
         "delegations": [],
+        "sub_delegations": [],
     })
 
     assert result["execution_status"] == "completed"

@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException
-
+from audit.coverage import verify_delegation_coverage
 from audit.receipts import audit_log, verify_chain
 
 router = APIRouter(prefix="/audit", tags=["Audit"])
@@ -11,7 +11,7 @@ def verify_workflow(workflow_id: str):
     if not receipts:
         raise HTTPException(status_code=404, detail="No receipts for this workflow")
 
-    findings = verify_chain(receipts)
+    findings = verify_chain(receipts) + verify_delegation_coverage(receipts)
     return {
         "workflow_id": workflow_id,
         "receipt_count": len(receipts),

@@ -11,3 +11,7 @@ def canonical_bytes(data: dict) -> bytes:
 
 def sha256_hex(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+def record_hash(record: dict) -> str:
+    """SHA-256 over the canonical encoding of a full (signed) record."""
+    return sha256_hex(canonical_bytes(record))

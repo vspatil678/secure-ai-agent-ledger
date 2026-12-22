@@ -145,10 +145,11 @@ def test_research_agent_calls_gateway(monkeypatch):
         "response": "",
         "execution_status": "pending",
         "delegations": [],
+        "sub_delegations": [],
         "tool_results": [],
     })
 
     assert result["tool_results"][0]["status"] == "executed"
     receipts = audit_log.get_workflow("wf-wired")
-    assert len(receipts) == 2
+    assert len(receipts) == 7
     assert verify_chain(receipts) == []

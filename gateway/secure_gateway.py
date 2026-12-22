@@ -1,7 +1,7 @@
 import threading
 from datetime import datetime, timezone
 from typing import Callable
-
+from authorization.crypto import canonical_bytes, record_hash, sha256_hex
 from audit.receipts import AuditLog, audit_log as default_audit_log
 from authorization.chain import validate_chain
 from authorization.crypto import canonical_bytes, sha256_hex
@@ -63,6 +63,10 @@ class ToolGateway:
                     "agent_id": request.agent_id,
                     "delegation_id": delegation_id,
                     "delegation_chain_ids": chain_ids,
+                    "delegation_chain_hashes": [
+                        record_hash(link)
+                        for link in [*request.delegation_chain, request.delegation]
+                    ],
                     "action": request.action,
                     "request_hash": sha256_hex(canonical_bytes(request.arguments)),
                 },
