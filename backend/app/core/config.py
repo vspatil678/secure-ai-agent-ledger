@@ -20,6 +20,16 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3:latest"
 
+    # "memory" (default, used by tests) or "postgres"
+    STORAGE_BACKEND: str = "memory"
+    DATABASE_URL: str = ""          # least-privilege app role
+    DATABASE_ADMIN_URL: str = ""    # used only by database/init_db.py
+    LEDGER_APP_PASSWORD: str = ""
+
+    # Empty means keys are kept in memory only
+    KEY_STORE_DIR: str = ""
+    KEY_PASSPHRASE: str = ""
+
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",

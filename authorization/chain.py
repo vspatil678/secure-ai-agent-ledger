@@ -7,6 +7,10 @@ from authorization.revocation import RevocationList
 MAX_CHAIN_DEPTH = 3
 
 
+class AuthorizationUnavailableError(Exception):
+    """An authorization dependency could not complete its check."""
+
+
 def parse_expiry(raw) -> datetime | None:
     """Return a timezone-aware datetime, or None if missing, malformed or naive."""
     if not isinstance(raw, str) or not raw:
@@ -74,7 +78,11 @@ def validate_chain(
             return "EXPIRY_EXCEEDS_PARENT"
 
     for link in chain:
-        if revocations.is_revoked(str(link.get("delegation_id", ""))):
+        try:
+            revoked = revocations.is_revoked(str(link.get("delegation_id", "")))
+        except Exception as exc:
+            raise AuthorizationUnavailableError("Revocation check failed") from exc
+        if revoked:
             return "DELEGATION_REVOKED"
 
     return None

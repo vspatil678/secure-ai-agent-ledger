@@ -1,15 +1,17 @@
-import threading
+from storage.factory import seen_requests_backend
 from datetime import datetime, timezone
+import logging
 from typing import Callable
 from authorization.crypto import canonical_bytes, record_hash, sha256_hex
 from audit.receipts import AuditLog, audit_log as default_audit_log
-from authorization.chain import validate_chain
+from authorization.chain import AuthorizationUnavailableError, validate_chain
 from authorization.crypto import canonical_bytes, sha256_hex
 from authorization.revocation import RevocationList, revocation_list as default_revocations
 from gateway.models import ToolRequest, ToolResult
 from gateway.tools import ToolRegistry, default_registry
 
 DEFAULT_TRUSTED_ISSUERS = {"root-agent"}
+logger = logging.getLogger(__name__)
 
 
 def _utc_now() -> datetime:
@@ -23,6 +25,7 @@ class ToolGateway:
         trusted_issuers: set[str] | None = None,
         audit_log: AuditLog | None = None,
         revocations: RevocationList | None = None,
+        seen_store=None,
         now_fn: Callable[[], datetime] = _utc_now,
     ):
         self._registry = registry if registry is not None else default_registry()
@@ -32,8 +35,7 @@ class ToolGateway:
             revocations if revocations is not None else default_revocations
         )
         self._now = now_fn
-        self._seen_lock = threading.Lock()
-        self._seen_requests: set[tuple[str, str]] = set()
+        self._seen = seen_store if seen_store is not None else seen_requests_backend()
 
     @staticmethod
     def _deny(code: str) -> ToolResult:
@@ -41,11 +43,7 @@ class ToolGateway:
 
     def _mark_seen(self, key: tuple[str, str]) -> bool:
         """Atomically record a request. Returns False if it was already used."""
-        with self._seen_lock:
-            if key in self._seen_requests:
-                return False
-            self._seen_requests.add(key)
-            return True
+        return self._seen.mark_seen(key)
 
     def execute(self, request: ToolRequest) -> ToolResult:
         delegation_id = str(request.delegation.get("delegation_id", ""))
@@ -100,14 +98,18 @@ class ToolGateway:
     def _authorize_and_run(self, request: ToolRequest, delegation_id: str) -> ToolResult:
         chain = [*request.delegation_chain, request.delegation]
 
-        denial = validate_chain(
-            chain,
-            request_agent_id=request.agent_id,
-            request_workflow_id=request.workflow_id,
-            trusted_issuers=self._trusted_issuers,
-            revocations=self._revocations,
-            now=self._now(),
-        )
+        try:
+            denial = validate_chain(
+                chain,
+                request_agent_id=request.agent_id,
+                request_workflow_id=request.workflow_id,
+                trusted_issuers=self._trusted_issuers,
+                revocations=self._revocations,
+                now=self._now(),
+            )
+        except AuthorizationUnavailableError:
+            logger.exception("Revocation check unavailable")
+            return ToolResult(status="error", reason_code="AUTHORIZATION_UNAVAILABLE")
         if denial:
             return self._deny(denial)
 
@@ -117,7 +119,12 @@ class ToolGateway:
 
         # Replay check comes after authorization, so unauthenticated callers
         # cannot fill the seen-set with junk IDs.
-        if not self._mark_seen((delegation_id, request.request_id)):
+        try:
+            is_new = self._mark_seen((delegation_id, request.request_id))
+        except Exception:
+            logger.exception("Replay protection unavailable")
+            return ToolResult(status="error", reason_code="AUTHORIZATION_UNAVAILABLE")
+        if not is_new:
             return self._deny("REPLAYED_REQUEST")
 
         tool = self._registry.get(request.action)

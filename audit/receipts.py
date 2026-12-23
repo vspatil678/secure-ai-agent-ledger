@@ -1,9 +1,10 @@
-import threading
 from datetime import datetime, timezone
 from uuid import uuid4
 
 from authorization.crypto import canonical_bytes, sha256_hex
 from authorization.identity import key_registry
+from storage.factory import receipt_backend
+from storage.memory import InMemoryChainStore
 
 AUDIT_SIGNER_ID = "gateway"
 GENESIS_HASH = "0" * 64
@@ -23,35 +24,33 @@ def compute_event_hash(receipt: dict) -> str:
 
 
 class AuditLog:
-    """Development-only, in-memory, per-workflow hash chain of signed receipts."""
+    """Per-workflow hash chain of signed receipts, on top of a pluggable store."""
 
-    def __init__(self):
-        self._lock = threading.Lock()
-        self._chains: dict[str, list[dict]] = {}
+    def __init__(self, store=None):
+        self._store = store if store is not None else InMemoryChainStore()
 
     def append(self, workflow_id: str, event_type: str, fields: dict) -> dict:
-        with self._lock:
-            chain = self._chains.setdefault(workflow_id, [])
+        def build(last: dict | None) -> dict:
             receipt = {
                 **fields,
                 "event_id": str(uuid4()),
                 "workflow_id": workflow_id,
-                "sequence_no": len(chain) + 1,
+                "sequence_no": (last["sequence_no"] if last else 0) + 1,
                 "event_type": event_type,
                 "timestamp_utc": datetime.now(timezone.utc).isoformat(),
-                "previous_hash": chain[-1]["event_hash"] if chain else GENESIS_HASH,
+                "previous_hash": last["event_hash"] if last else GENESIS_HASH,
                 "signer_id": AUDIT_SIGNER_ID,
             }
             receipt["event_hash"] = compute_event_hash(receipt)
             receipt["signature"] = key_registry.sign(
                 AUDIT_SIGNER_ID, canonical_bytes(_body(receipt, _SIGN_EXCLUDED))
             )
-            chain.append(receipt)
-            return dict(receipt)
+            return receipt
+
+        return self._store.append(workflow_id, build)
 
     def get_workflow(self, workflow_id: str) -> list[dict]:
-        with self._lock:
-            return [dict(r) for r in self._chains.get(workflow_id, [])]
+        return self._store.list_workflow(workflow_id)
 
 
 def verify_chain(receipts: list[dict]) -> list[dict]:
@@ -94,4 +93,4 @@ def verify_chain(receipts: list[dict]) -> list[dict]:
     return findings
 
 
-audit_log = AuditLog()
+audit_log = AuditLog(store=receipt_backend())

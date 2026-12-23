@@ -1,20 +1,18 @@
-import threading
+from storage.factory import revocation_backend
+from storage.memory import InMemoryRevocationStore
 
 
 class RevocationList:
-    """Development-only, in-memory set of revoked delegation IDs."""
+    """Revocation checks on top of a pluggable store. Revocation is permanent."""
 
-    def __init__(self):
-        self._lock = threading.Lock()
-        self._revoked: set[str] = set()
+    def __init__(self, store=None):
+        self._store = store if store is not None else InMemoryRevocationStore()
 
     def revoke(self, delegation_id: str) -> None:
-        with self._lock:
-            self._revoked.add(delegation_id)
+        self._store.revoke(delegation_id)
 
     def is_revoked(self, delegation_id: str) -> bool:
-        with self._lock:
-            return delegation_id in self._revoked
+        return self._store.is_revoked(delegation_id)
 
 
-revocation_list = RevocationList()
+revocation_list = RevocationList(store=revocation_backend())

@@ -7,6 +7,7 @@ from authorization.identity import key_registry
 from authorization.revocation import RevocationList
 from gateway.models import ToolRequest
 from gateway.secure_gateway import ToolGateway
+from storage.memory import InMemorySeenStore
 
 key_registry.register("root-agent")
 
@@ -116,6 +117,29 @@ def test_replayed_request_denied():
 
     assert gateway.execute(request).status == "executed"
     assert gateway.execute(request).reason_code == "REPLAYED_REQUEST"
+
+
+def test_shared_seen_store_denies_replay_across_gateways():
+    class FalseySeenStore(InMemorySeenStore):
+        def __bool__(self):
+            return False
+
+    store = FalseySeenStore()
+    request = make_request(sign(make_delegation()))
+    first = new_gateway(seen_store=store)
+    second = new_gateway(seen_store=store)
+
+    assert first.execute(request).status == "executed"
+    assert second.execute(request).reason_code == "REPLAYED_REQUEST"
+
+
+def test_seen_store_defaults_to_factory(monkeypatch):
+    store = InMemorySeenStore()
+    monkeypatch.setattr("gateway.secure_gateway.seen_requests_backend", lambda: store)
+    request = make_request(sign(make_delegation()))
+
+    assert new_gateway().execute(request).status == "executed"
+    assert new_gateway().execute(request).reason_code == "REPLAYED_REQUEST"
 
 
 def test_distinct_requests_both_execute():

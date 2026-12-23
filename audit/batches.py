@@ -1,4 +1,4 @@
-import threading
+from storage.factory import batch_backend
 from datetime import datetime, timezone
 from uuid import uuid4
 
@@ -15,20 +15,21 @@ def _body(batch: dict) -> bytes:
 
 
 class BatchStore:
-    """Development-only, in-memory store of signed, chained Merkle batches."""
+    """Signed, chained Merkle batches on top of a pluggable store."""
 
-    def __init__(self, audit: AuditLog | None = None):
+    def __init__(self, audit: AuditLog | None = None, store=None):
         self._audit = audit if audit is not None else audit_log
-        self._lock = threading.Lock()
-        self._batches: dict[str, list[dict]] = {}
+        self._store = store if store is not None else batch_backend()
 
     def seal(self, workflow_id: str) -> dict | None:
         """Seal all receipts not yet covered by a batch. Returns None if there are none."""
-        with self._lock:
-            receipts = self._audit.get_workflow(workflow_id)
-            existing = self._batches.setdefault(workflow_id, [])
-            last_sealed = existing[-1]["last_seq"] if existing else 0
-            new = [r for r in receipts if r["sequence_no"] > last_sealed]
+
+        def build(last: dict | None) -> dict | None:
+            last_sealed = last["last_seq"] if last else 0
+            new = [
+                r for r in self._audit.get_workflow(workflow_id)
+                if r["sequence_no"] > last_sealed
+            ]
             if not new:
                 return None
 
@@ -36,23 +37,23 @@ class BatchStore:
             batch = {
                 "batch_id": str(uuid4()),
                 "workflow_id": workflow_id,
-                "batch_no": len(existing) + 1,
+                "batch_no": (last["batch_no"] if last else 0) + 1,
                 "first_seq": new[0]["sequence_no"],
                 "last_seq": new[-1]["sequence_no"],
                 "leaf_count": len(new),
                 "merkle_root": merkle_root(leaves).hex(),
                 "last_event_hash": new[-1]["event_hash"],
-                "previous_batch_root": existing[-1]["merkle_root"] if existing else GENESIS_ROOT,
+                "previous_batch_root": last["merkle_root"] if last else GENESIS_ROOT,
                 "created_utc": datetime.now(timezone.utc).isoformat(),
                 "signer_id": AUDIT_SIGNER_ID,
             }
             batch["signature"] = key_registry.sign(AUDIT_SIGNER_ID, _body(batch))
-            existing.append(batch)
-            return dict(batch)
+            return batch
+
+        return self._store.append(workflow_id, build)
 
     def get_batches(self, workflow_id: str) -> list[dict]:
-        with self._lock:
-            return [dict(b) for b in self._batches.get(workflow_id, [])]
+        return self._store.list_workflow(workflow_id)
 
     def prove(self, workflow_id: str, sequence_no: int) -> dict | None:
         """Inclusion proof for one receipt, or None if it is not covered by a batch."""
