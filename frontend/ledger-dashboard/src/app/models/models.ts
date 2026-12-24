@@ -1,0 +1,83 @@
+export interface Receipt {
+  event_id: string;
+  workflow_id: string;
+  sequence_no: number;
+  event_type: string;
+  timestamp_utc: string;
+  previous_hash: string;
+  event_hash: string;
+  signer_id: string;
+  signature: string;
+  agent_id?: string;
+  action?: string;
+  status?: string;
+  reason_code?: string;
+  issuer_id?: string;
+  delegation_id?: string;
+  parent_delegation_id?: string;
+  allowed_actions?: string[];
+  expires_at_utc?: string;
+  [key: string]: unknown;
+}
+
+export interface Batch {
+  batch_id: string;
+  workflow_id: string;
+  batch_no: number;
+  first_seq: number;
+  last_seq: number;
+  leaf_count: number;
+  merkle_root: string;
+  last_event_hash: string;
+  previous_batch_root: string;
+  created_utc: string;
+}
+
+export interface Finding {
+  code: string;
+  sequence_no?: number;
+  batch_no?: number;
+  delegation_id?: string;
+  [key: string]: unknown;
+}
+
+export interface LayerFindings {
+  L1: string[];
+  L2: string[];
+  L3: string[];
+}
+
+export interface VerifyReport {
+  workflow_id: string;
+  receipt_count: number;
+  batch_count: number;
+  sealed_through_seq: number;
+  unsealed_receipts: number;
+  anchor_status: 'disabled' | 'checked' | 'unavailable';
+  anchored_batches: number;
+  anchored_through_seq: number;
+  unanchored_batches: number[];
+  valid: boolean;
+  findings: Finding[];
+  layers: LayerFindings;
+}
+
+export interface ProofStep {
+  side: 'L' | 'R';
+  hash: string;
+}
+
+export interface ProofResponse {
+  batch: Batch;
+  receipt: Receipt;
+  proof: ProofStep[];
+  verified: boolean;
+}
+
+export interface RunResult {
+  workflow_id: string;
+  execution_status: string;
+  response: string;
+  anchor_status: string;
+  anchor_tx_hashes: string[];
+}

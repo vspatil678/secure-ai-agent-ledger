@@ -1,0 +1,14 @@
+{
+  "/agents": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false,
+    "changeOrigin": true,
+    "proxyTimeout": 600000,
+    "timeout": 600000
+  },
+  "/audit": {
+    "target": "http://127.0.0.1:8080",
+    "secure": false,
+    "changeOrigin": true
+  }
+}

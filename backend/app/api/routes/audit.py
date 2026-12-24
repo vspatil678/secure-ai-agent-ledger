@@ -1,39 +1,57 @@
 from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 
 from audit.anchor_verify import unanchored_batches, verify_anchors
 from audit.batches import batch_store
-from audit.receipts import audit_log
+from audit.receipts import audit_log, verify_chain
 from audit.verifier import verify_all
 from blockchain.anchor_client import get_anchor_client
 from blockchain.anchoring import fetch_anchors
 
 router = APIRouter(prefix="/audit", tags=["Audit"])
 
+MAX_BUNDLE_RECEIPTS = 5000
 
-@router.get("/{workflow_id}/verify")
-def verify_workflow(workflow_id: str):
-    receipts = audit_log.get_workflow(workflow_id)
+
+class BundleRequest(BaseModel):
+    receipts: list[dict] = Field(max_length=MAX_BUNDLE_RECEIPTS)
+
+
+def _codes(findings: list[dict]) -> list[str]:
+    return sorted({f["code"] for f in findings})
+
+
+def _load_context(workflow_id: str) -> dict:
+    """Stored batches and on-chain anchors: the reference data for any verification."""
     batches = batch_store.get_batches(workflow_id)
-
-    findings: list[dict] = []
     anchors: list[dict] = []
     anchor_status = "disabled"
-
-    client = get_anchor_client()
-    if client is not None:
-        try:
+    anchor_findings: list[dict] = []
+    try:
+        client = get_anchor_client()
+        if client is not None:
             anchors = fetch_anchors(client, workflow_id)
             anchor_status = "checked"
-        except Exception:
-            anchor_status = "unavailable"
-            findings.append({"code": "ANCHOR_CHECK_UNAVAILABLE"})
+    except Exception:
+        anchors, anchor_status = [], "unavailable"
+        anchor_findings = [{"code": "ANCHOR_CHECK_UNAVAILABLE"}]
+    return {
+        "batches": batches,
+        "anchors": anchors,
+        "anchor_status": anchor_status,
+        "anchor_findings": anchor_findings,
+    }
 
-    if not receipts and not anchors:
-        raise HTTPException(status_code=404, detail="No receipts for this workflow")
 
-    findings += verify_all(receipts, batches)
-    if anchor_status == "checked":
-        findings += verify_anchors(receipts, batches, anchors)
+def _report(workflow_id: str, receipts: list[dict], ctx: dict) -> dict:
+    batches, anchors = ctx["batches"], ctx["anchors"]
+
+    l1 = verify_chain(receipts)
+    l2 = verify_all(receipts, batches)  # includes L1, delegation coverage and batches
+    l3 = list(l2)
+    if ctx["anchor_status"] == "checked":
+        l3 += verify_anchors(receipts, batches, anchors)
+    findings = ctx["anchor_findings"] + l3
 
     sealed_through = batches[-1]["last_seq"] if batches else 0
     return {
@@ -41,14 +59,48 @@ def verify_workflow(workflow_id: str):
         "receipt_count": len(receipts),
         "batch_count": len(batches),
         "sealed_through_seq": sealed_through,
-        "unsealed_receipts": sum(1 for r in receipts if r["sequence_no"] > sealed_through),
-        "anchor_status": anchor_status,
+        "unsealed_receipts": sum(
+            1
+            for r in receipts
+            if isinstance(r.get("sequence_no"), int) and r["sequence_no"] > sealed_through
+        ),
+        "anchor_status": ctx["anchor_status"],
         "anchored_batches": len(anchors),
         "anchored_through_seq": anchors[-1]["last_seq"] if anchors else 0,
         "unanchored_batches": unanchored_batches(batches, anchors),
         "valid": not findings,
         "findings": findings,
+        "layers": {"L1": _codes(l1), "L2": _codes(l2), "L3": _codes(findings)},
     }
+
+
+@router.get("/{workflow_id}/receipts")
+def list_receipts(workflow_id: str):
+    return {"workflow_id": workflow_id, "receipts": audit_log.get_workflow(workflow_id)}
+
+
+@router.get("/{workflow_id}/verify")
+def verify_workflow(workflow_id: str):
+    receipts = audit_log.get_workflow(workflow_id)
+    ctx = _load_context(workflow_id)
+    if not receipts and not ctx["batches"] and not ctx["anchors"]:
+        raise HTTPException(status_code=404, detail="No receipts for this workflow")
+    return _report(workflow_id, receipts, ctx)
+
+
+@router.post("/{workflow_id}/verify-bundle")
+def verify_bundle(workflow_id: str, bundle: BundleRequest):
+    """Verify a SUPPLIED copy of the receipts against the stored batches and
+    on-chain anchors. Nothing is stored or changed."""
+    ctx = _load_context(workflow_id)
+    if not ctx["batches"] and not ctx["anchors"]:
+        raise HTTPException(
+            status_code=404, detail="Unknown workflow: nothing stored to verify against"
+        )
+    try:
+        return _report(workflow_id, bundle.receipts, ctx)
+    except Exception:
+        raise HTTPException(status_code=422, detail="Malformed receipt bundle") from None
 
 
 @router.get("/{workflow_id}/batches")

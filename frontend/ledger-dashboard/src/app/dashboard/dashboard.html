@@ -1,0 +1,218 @@
+<div class="shell">
+  <header class="hero">
+    <h1>AI Agent Ledger</h1>
+    <p>Signed evidence, independent verification and on-chain anchors for agent activity.</p>
+  </header>
+
+  @if (error()) {
+    <div class="banner" role="alert">{{ error() }}</div>
+  }
+
+  <section class="card">
+    <h2>Run a task</h2>
+    <p class="hint">Sends the prompt to the backend agents. Each run makes several LLM calls, so it can take a while.</p>
+    <label for="prompt" class="sr-only">Task prompt</label>
+    <textarea id="prompt" rows="3" [value]="prompt()" (input)="onPrompt($event)"></textarea>
+    <div class="actions">
+      <button type="button" class="primary" (click)="run()" [disabled]="running() || !prompt().trim()">
+        {{ running() ? 'Running…' : 'Run task' }}
+      </button>
+    </div>
+    @if (lastRun(); as run) {
+      <div class="note">
+        <p>
+          Run finished with status <strong>{{ run.execution_status }}</strong>. Anchoring:
+          <strong>{{ run.anchor_status }}</strong>.
+        </p>
+        <details>
+          <summary>Agent response</summary>
+          <p class="pre">{{ run.response }}</p>
+        </details>
+      </div>
+    }
+  </section>
+
+  <section class="card">
+    <h2>Open a workflow</h2>
+    <form class="inline" (submit)="onOpenSubmit($event)">
+      <input
+        type="text"
+        [value]="workflowInput()"
+        (input)="onWorkflowInput($event)"
+        placeholder="Workflow ID"
+        aria-label="Workflow ID"
+      />
+      <button type="submit" [disabled]="loading() || !workflowInput().trim()">
+        {{ loading() ? 'Loading…' : 'Open' }}
+      </button>
+    </form>
+    @if (recent().length) {
+      <div class="chips" aria-label="Recent workflows">
+        @for (id of recent(); track id) {
+          <button type="button" class="chip" (click)="open(id)">{{ id }}</button>
+        }
+      </div>
+    }
+  </section>
+
+  @if (report(); as rep) {
+    <section class="card">
+      <div class="title-row">
+        <h2>Verification</h2>
+        <span class="badge" [class.ok]="rep.valid" [class.bad]="!rep.valid">
+          {{ rep.valid ? 'No findings' : rep.findings.length + ' finding(s)' }}
+        </span>
+      </div>
+      <dl class="stats">
+        <div><dt>Receipts</dt><dd>{{ rep.receipt_count }}</dd></div>
+        <div><dt>Sealed batches</dt><dd>{{ rep.batch_count }}</dd></div>
+        <div><dt>Anchor check</dt><dd>{{ rep.anchor_status }}</dd></div>
+        <div><dt>Anchored through</dt><dd>{{ rep.anchored_through_seq ? '#' + rep.anchored_through_seq : 'none' }}</dd></div>
+      </dl>
+      @if (rep.unsealed_receipts > 0) {
+        <p class="hint warn">{{ rep.unsealed_receipts }} receipt(s) are not sealed into a batch yet, so no commitment covers them.</p>
+      }
+      @if (rep.unanchored_batches.length > 0) {
+        <p class="hint warn">Batch(es) {{ rep.unanchored_batches.join(', ') }} are sealed but not anchored on-chain yet.</p>
+      }
+      @if (rep.anchor_status === 'disabled') {
+        <p class="hint warn">On-chain anchoring is disabled, so the strongest check (against the chain) is not running.</p>
+      }
+      @if (rep.findings.length) {
+        <ul class="findings">
+          @for (f of rep.findings; track $index) {
+            <li>
+              <code>{{ f.code }}</code> <span class="muted">{{ where(f) }}</span><br />
+              <span>{{ explain(f.code) }}</span>
+            </li>
+          }
+        </ul>
+      }
+    </section>
+
+    <section class="card">
+      <h2>Delegation chain</h2>
+      <p class="hint">Rebuilt from the signed issuance receipts, not from application state.</p>
+      @for (d of delegations(); track d.delegationId) {
+        <div class="deleg" [style.margin-left.rem]="d.depth * 1.5">
+          <strong>{{ d.issuerId }}</strong> → <strong>{{ d.agentId }}</strong>
+          <span class="muted">grants {{ d.allowedActions.join(', ') || 'nothing' }}</span>
+          @if (d.parentMissing) {
+            <span class="tag bad">parent issuance not recorded</span>
+          }
+        </div>
+      } @empty {
+        <p class="muted">No delegation issuances recorded.</p>
+      }
+    </section>
+
+    <section class="card">
+      <h2>Audit receipts</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Type</th><th>Detail</th><th>Hash</th><th><span class="sr-only">Proof</span></th></tr>
+          </thead>
+          <tbody>
+            @for (r of receipts(); track r.event_id) {
+              <tr>
+                <td>{{ r.sequence_no }}</td>
+                <td>{{ r.event_type }}</td>
+                <td>{{ detail(r) }}</td>
+                <td><code>{{ short(r.event_hash) }}</code></td>
+                <td><button type="button" class="link" (click)="showProof(r.sequence_no)">Proof</button></td>
+              </tr>
+            } @empty {
+              <tr><td colspan="5" class="muted">No receipts stored for this workflow.</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      @if (proofError()) {
+        <p class="hint warn">{{ proofError() }}</p>
+      }
+      @if (proof(); as p) {
+        <div class="note">
+          <p>
+            Receipt #{{ p.receipt.sequence_no }} in batch {{ p.batch.batch_no }}: the inclusion proof
+            <strong>{{ p.verified ? 'checks out' : 'fails' }}</strong> ({{ p.proof.length }} step(s)).
+          </p>
+          <ol class="proof">
+            @for (s of p.proof; track $index) {
+              <li><code>{{ s.side === 'L' ? 'left' : 'right' }}</code> <code>{{ short(s.hash, 16) }}</code></li>
+            }
+          </ol>
+          <p class="hint">
+            Hashing the receipt and folding in these sibling hashes reproduces the stored batch root
+            <code>{{ short(p.batch.merkle_root, 16) }}</code>.
+          </p>
+        </div>
+      }
+    </section>
+
+    <section class="card">
+      <h2>Batches and anchors</h2>
+      @for (b of batches(); track b.batch_id) {
+        @let state = anchorState(b, rep);
+        <div class="batch">
+          <strong>Batch {{ b.batch_no }}</strong>
+          <span class="muted">receipts #{{ b.first_seq }} to #{{ b.last_seq }}, {{ b.leaf_count }} leaves</span>
+          <code>{{ short(b.merkle_root, 16) }}</code>
+          <span class="tag" [class.ok]="state === 'anchored'" [class.bad]="state === 'pending'">
+            {{ state === 'anchored' ? 'anchored on-chain' : state === 'pending' ? 'not anchored' : 'anchor status unknown' }}
+          </span>
+        </div>
+      } @empty {
+        <p class="muted">No batches sealed yet.</p>
+      }
+    </section>
+
+    <section class="card">
+      <h2>Tamper simulation</h2>
+      <p class="hint">
+        Alters a copy of the receipts in your browser and asks the backend to verify that copy against the
+        stored batches and on-chain anchors. Nothing stored is changed.
+      </p>
+      <div class="actions">
+        <button type="button" (click)="simulate('edit')" [disabled]="tamperBusy()">Edit a receipt</button>
+        <button type="button" (click)="simulate('delete-middle')" [disabled]="tamperBusy()">Delete a middle receipt</button>
+        <button type="button" (click)="simulate('delete-newest')" [disabled]="tamperBusy()">Delete the newest request</button>
+      </div>
+      @if (tamperNote()) {
+        <p class="hint warn">{{ tamperNote() }}</p>
+      }
+      @if (tamperView(); as t) {
+        <div class="note">
+          <p>{{ t.description }}</p>
+          <p>
+            <span class="badge" [class.ok]="!t.report.valid" [class.bad]="t.report.valid">
+              {{ t.report.valid ? 'Not detected' : 'Detected' }}
+            </span>
+          </p>
+          <table>
+            <thead><tr><th>Layer</th><th>Checks</th><th>Findings</th></tr></thead>
+            <tbody>
+              @for (l of layers; track l.key) {
+                <tr>
+                  <td>{{ l.key }}</td>
+                  <td>{{ l.label }}</td>
+                  <td>
+                    @if (t.report.layers[l.key].length) {
+                      {{ t.report.layers[l.key].join(', ') }}
+                    } @else {
+                      <span class="muted">no findings</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+          <p class="hint">Each layer includes the checks above it.</p>
+          @if (t.report.anchor_status !== 'checked') {
+            <p class="hint warn">L3 did not run because anchoring is not available.</p>
+          }
+        </div>
+      }
+    </section>
+  }
+</div>
