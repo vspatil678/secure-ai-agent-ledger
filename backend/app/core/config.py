@@ -30,6 +30,12 @@ class Settings(BaseSettings):
     KEY_STORE_DIR: str = ""
     KEY_PASSPHRASE: str = ""
 
+    ANCHOR_BACKEND: str = "none"          # "none" or "besu"
+    BESU_RPC_URL: str = "http://127.0.0.1:8545"
+    ANCHOR_PRIVATE_KEY: str = ""
+    ANCHOR_CONTRACT_ADDRESS: str = ""
+
+
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",

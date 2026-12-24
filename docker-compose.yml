@@ -17,5 +17,27 @@ services:
       timeout: 3s
       retries: 10
 
+  besu:
+    image: hyperledger/besu:latest
+    container_name: ledger-besu
+    restart: unless-stopped
+    user: "0:0"   # dev only: lets Besu write to the fresh named volume
+    command:
+      - --genesis-file=/config/genesis.json
+      - --node-private-key-file=/config/node.key
+      - --data-path=/var/lib/besu-data
+      - --min-gas-price=0
+      - --rpc-http-enabled
+      - --rpc-http-host=0.0.0.0
+      - --rpc-http-api=ETH,NET,WEB3
+      - --host-allowlist=localhost,127.0.0.1
+    ports:
+      - "127.0.0.1:8545:8545"
+    volumes:
+      - ledger_besudata:/var/lib/besu-data
+      - ./besu/genesis.json:/config/genesis.json:ro
+      - ./besu/node.key:/config/node.key:ro
+
 volumes:
   ledger_pgdata:
+  ledger_besudata:

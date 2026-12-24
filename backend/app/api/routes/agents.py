@@ -4,7 +4,8 @@ from fastapi import APIRouter
 from audit.receipts import audit_log
 from agents.orchestration.graph import create_agent_graph
 from backend.app.models.agent import AgentRequest, AgentResponse
-
+from blockchain.anchor_client import get_anchor_client
+from blockchain.anchoring import anchor_workflow_safely
 
 router = APIRouter(prefix="/agents", tags=["Agents"])
 
@@ -26,6 +27,9 @@ def execute_agent(request: AgentRequest):
     result = workflow.invoke(initial_state)
     workflow_id = result["workflow_id"]
     batch_store.seal(workflow_id)
+    anchor_result = anchor_workflow_safely(
+        get_anchor_client(), workflow_id, batch_store.get_batches(workflow_id)
+    )
 
     return AgentResponse(
         workflow_id=workflow_id,
@@ -36,5 +40,8 @@ def execute_agent(request: AgentRequest):
         tool_results=result.get("tool_results", []),
         audit_receipts=audit_log.get_workflow(workflow_id),
         batches=batch_store.get_batches(workflow_id),
+        anchor_status=anchor_result["status"],
+        anchor_tx_hashes=anchor_result["tx_hashes"],
     )
+
 

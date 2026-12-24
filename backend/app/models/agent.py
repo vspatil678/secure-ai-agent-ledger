@@ -14,3 +14,5 @@ class AgentResponse(BaseModel):
     audit_receipts: list[dict] = []
     sub_delegations: list[dict] = []
     batches: list[dict] = []
+    anchor_status: str = "disabled"
+    anchor_tx_hashes: list[str] = []

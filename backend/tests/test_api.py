@@ -31,6 +31,7 @@ def test_execute_agent(monkeypatch):
     assert body["workflow_id"]
     assert body["execution_status"] == "completed"
     assert body["response"] == "stub response"
+    assert body["anchor_status"] == "disabled"
 
 
 def test_empty_prompt_rejected():
