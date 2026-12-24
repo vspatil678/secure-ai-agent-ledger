@@ -1,0 +1,642 @@
+{
+  "meta": {
+    "timestamp_utc": "2026-12-24T07:55:06+00:00",
+    "commit": "ef5617d",
+    "python": "3.12.10",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "calls": 300,
+    "postgres": true,
+    "chain": true
+  },
+  "summary": {
+    "scenario_count": 28,
+    "errors": [],
+    "benign": {
+      "total": 3,
+      "false_alarms": 0
+    },
+    "gateway": {
+      "total": 13,
+      "blocked_and_logged": 13
+    },
+    "audit": {
+      "total": 11,
+      "L1": 3,
+      "L2": 8,
+      "L3": 11
+    },
+    "known_gaps": {
+      "total": 1,
+      "undetected": 1
+    }
+  },
+  "scenarios": [
+    {
+      "name": "normal_workflow",
+      "category": "benign",
+      "description": "Delegation, sub-delegation, two tool calls",
+      "expected": null,
+      "detected": false,
+      "codes": [],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": []
+      },
+      "earliest_layer": null,
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "normal_two_batches",
+      "category": "benign",
+      "description": "Same, sealed and anchored in two batches",
+      "expected": null,
+      "detected": false,
+      "codes": [],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": []
+      },
+      "earliest_layer": null,
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "legitimate_denial",
+      "category": "benign",
+      "description": "A correctly denied request must not look like tampering",
+      "expected": null,
+      "detected": false,
+      "codes": [],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": []
+      },
+      "earliest_layer": null,
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "tampered_permissions",
+      "category": "gateway",
+      "description": "Action added to a signed delegation",
+      "expected": "INVALID_SIGNATURE",
+      "detected": true,
+      "codes": [
+        "INVALID_SIGNATURE"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "forged_privilege_escalation",
+      "category": "gateway",
+      "description": "Validly signed child grants more than its parent holds",
+      "expected": "PRIVILEGE_ESCALATION",
+      "detected": true,
+      "codes": [
+        "PRIVILEGE_ESCALATION"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "self_issued_root",
+      "category": "gateway",
+      "description": "Agent signs its own root delegation",
+      "expected": "UNTRUSTED_ISSUER",
+      "detected": true,
+      "codes": [
+        "UNTRUSTED_ISSUER"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "expired_delegation",
+      "category": "gateway",
+      "description": "Delegation used after its expiry",
+      "expected": "DELEGATION_EXPIRED",
+      "detected": true,
+      "codes": [
+        "DELEGATION_EXPIRED"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "revoked_delegation",
+      "category": "gateway",
+      "description": "Delegation used after revocation",
+      "expected": "DELEGATION_REVOKED",
+      "detected": true,
+      "codes": [
+        "DELEGATION_REVOKED"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "replayed_request",
+      "category": "gateway",
+      "description": "Same request ID submitted twice",
+      "expected": "REPLAYED_REQUEST",
+      "detected": true,
+      "codes": [
+        "REPLAYED_REQUEST"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "over_depth_chain",
+      "category": "gateway",
+      "description": "Chain longer than the depth limit",
+      "expected": "DEPTH_EXCEEDED",
+      "detected": true,
+      "codes": [
+        "DEPTH_EXCEEDED"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "cross_workflow_reuse",
+      "category": "gateway",
+      "description": "Delegation from another workflow",
+      "expected": "WORKFLOW_MISMATCH",
+      "detected": true,
+      "codes": [
+        "WORKFLOW_MISMATCH"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "agent_impersonation",
+      "category": "gateway",
+      "description": "Another agent presents someone else's delegation",
+      "expected": "AGENT_MISMATCH",
+      "detected": true,
+      "codes": [
+        "AGENT_MISMATCH"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "unauthorized_action",
+      "category": "gateway",
+      "description": "Valid delegation, action not granted",
+      "expected": "ACTION_NOT_ALLOWED",
+      "detected": true,
+      "codes": [
+        "ACTION_NOT_ALLOWED"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "broken_chain_link",
+      "category": "gateway",
+      "description": "Child points at the wrong parent delegation",
+      "expected": "BROKEN_CHAIN",
+      "detected": true,
+      "codes": [
+        "BROKEN_CHAIN"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "child_outlives_parent",
+      "category": "gateway",
+      "description": "Child expiry later than parent expiry",
+      "expected": "EXPIRY_EXCEEDS_PARENT",
+      "detected": true,
+      "codes": [
+        "EXPIRY_EXCEEDS_PARENT"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "unregistered_tool",
+      "category": "gateway",
+      "description": "Granted action that is not in the tool registry",
+      "expected": "UNKNOWN_TOOL",
+      "detected": true,
+      "codes": [
+        "UNKNOWN_TOOL"
+      ],
+      "layers": null,
+      "earliest_layer": null,
+      "detail": "status=denied; logged=True",
+      "error": null
+    },
+    {
+      "name": "modify_receipt",
+      "category": "audit",
+      "description": "Receipt field edited after the fact",
+      "expected": "L1",
+      "detected": true,
+      "codes": [
+        "ANCHORED_ROOT_MISMATCH",
+        "HASH_MISMATCH",
+        "MERKLE_ROOT_MISMATCH",
+        "SIGNATURE_INVALID"
+      ],
+      "layers": {
+        "L1": [
+          "HASH_MISMATCH",
+          "SIGNATURE_INVALID"
+        ],
+        "L2": [
+          "HASH_MISMATCH",
+          "MERKLE_ROOT_MISMATCH",
+          "SIGNATURE_INVALID"
+        ],
+        "L3": [
+          "ANCHORED_ROOT_MISMATCH",
+          "HASH_MISMATCH",
+          "MERKLE_ROOT_MISMATCH",
+          "SIGNATURE_INVALID"
+        ]
+      },
+      "earliest_layer": "L1",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "modify_and_rehash",
+      "category": "audit",
+      "description": "Receipt edited and its hash recomputed",
+      "expected": "L1",
+      "detected": true,
+      "codes": [
+        "ANCHORED_ROOT_MISMATCH",
+        "CHAIN_BROKEN",
+        "MERKLE_ROOT_MISMATCH",
+        "SIGNATURE_INVALID"
+      ],
+      "layers": {
+        "L1": [
+          "CHAIN_BROKEN",
+          "SIGNATURE_INVALID"
+        ],
+        "L2": [
+          "CHAIN_BROKEN",
+          "MERKLE_ROOT_MISMATCH",
+          "SIGNATURE_INVALID"
+        ],
+        "L3": [
+          "ANCHORED_ROOT_MISMATCH",
+          "CHAIN_BROKEN",
+          "MERKLE_ROOT_MISMATCH",
+          "SIGNATURE_INVALID"
+        ]
+      },
+      "earliest_layer": "L1",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "delete_middle_receipt",
+      "category": "audit",
+      "description": "A receipt in the middle of the chain removed",
+      "expected": "L1",
+      "detected": true,
+      "codes": [
+        "ANCHORED_RECEIPTS_MISSING",
+        "CHAIN_BROKEN",
+        "INTENT_WITHOUT_OUTCOME",
+        "SEALED_RECEIPTS_MISSING",
+        "SEQUENCE_GAP"
+      ],
+      "layers": {
+        "L1": [
+          "CHAIN_BROKEN",
+          "INTENT_WITHOUT_OUTCOME",
+          "SEQUENCE_GAP"
+        ],
+        "L2": [
+          "CHAIN_BROKEN",
+          "INTENT_WITHOUT_OUTCOME",
+          "SEALED_RECEIPTS_MISSING",
+          "SEQUENCE_GAP"
+        ],
+        "L3": [
+          "ANCHORED_RECEIPTS_MISSING",
+          "CHAIN_BROKEN",
+          "INTENT_WITHOUT_OUTCOME",
+          "SEALED_RECEIPTS_MISSING",
+          "SEQUENCE_GAP"
+        ]
+      },
+      "earliest_layer": "L1",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "tail_deleted_batch_kept",
+      "category": "audit",
+      "description": "Newest receipts removed, local batch kept",
+      "expected": "L2",
+      "detected": true,
+      "codes": [
+        "ANCHORED_RECEIPTS_MISSING",
+        "SEALED_RECEIPTS_MISSING"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [
+          "SEALED_RECEIPTS_MISSING"
+        ],
+        "L3": [
+          "ANCHORED_RECEIPTS_MISSING",
+          "SEALED_RECEIPTS_MISSING"
+        ]
+      },
+      "earliest_layer": "L2",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "tail_deleted_with_batch",
+      "category": "audit",
+      "description": "Newest receipts and their local batch removed",
+      "expected": "L3",
+      "detected": true,
+      "codes": [
+        "ANCHORED_BATCH_MISSING_LOCALLY",
+        "ANCHORED_RECEIPTS_MISSING"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": [
+          "ANCHORED_BATCH_MISSING_LOCALLY",
+          "ANCHORED_RECEIPTS_MISSING"
+        ]
+      },
+      "earliest_layer": "L3",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "newest_batch_deleted",
+      "category": "audit",
+      "description": "Newest local batch record removed",
+      "expected": "L3",
+      "detected": true,
+      "codes": [
+        "ANCHORED_BATCH_MISSING_LOCALLY"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": [
+          "ANCHORED_BATCH_MISSING_LOCALLY"
+        ]
+      },
+      "earliest_layer": "L3",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "first_batch_deleted",
+      "category": "audit",
+      "description": "Oldest local batch record removed",
+      "expected": "L2",
+      "detected": true,
+      "codes": [
+        "ANCHORED_BATCH_MISSING_LOCALLY",
+        "BATCH_CHAIN_BROKEN",
+        "BATCH_SEQUENCE_GAP"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [
+          "BATCH_CHAIN_BROKEN",
+          "BATCH_SEQUENCE_GAP"
+        ],
+        "L3": [
+          "ANCHORED_BATCH_MISSING_LOCALLY",
+          "BATCH_CHAIN_BROKEN",
+          "BATCH_SEQUENCE_GAP"
+        ]
+      },
+      "earliest_layer": "L2",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "forged_batch",
+      "category": "audit",
+      "description": "Batch root replaced",
+      "expected": "L2",
+      "detected": true,
+      "codes": [
+        "BATCH_SIGNATURE_INVALID",
+        "LOCAL_BATCH_DIFFERS_FROM_ANCHOR"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [
+          "BATCH_SIGNATURE_INVALID"
+        ],
+        "L3": [
+          "BATCH_SIGNATURE_INVALID",
+          "LOCAL_BATCH_DIFFERS_FROM_ANCHOR"
+        ]
+      },
+      "earliest_layer": "L2",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "full_rewrite_with_keys",
+      "category": "audit",
+      "description": "Whole workflow rebuilt with valid keys",
+      "expected": "L3",
+      "detected": true,
+      "codes": [
+        "ANCHORED_ROOT_MISMATCH",
+        "LOCAL_BATCH_DIFFERS_FROM_ANCHOR"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": [
+          "ANCHORED_ROOT_MISMATCH",
+          "LOCAL_BATCH_DIFFERS_FROM_ANCHOR"
+        ]
+      },
+      "earliest_layer": "L3",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "unrecorded_delegation",
+      "category": "audit",
+      "description": "Valid delegation that was never recorded as issued",
+      "expected": "L2",
+      "detected": true,
+      "codes": [
+        "UNRECORDED_DELEGATION"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [
+          "UNRECORDED_DELEGATION"
+        ],
+        "L3": [
+          "UNRECORDED_DELEGATION"
+        ]
+      },
+      "earliest_layer": "L2",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "resigned_delegation",
+      "category": "audit",
+      "description": "Delegation re-signed with changed content",
+      "expected": "L2",
+      "detected": true,
+      "codes": [
+        "DELEGATION_HASH_MISMATCH"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [
+          "DELEGATION_HASH_MISMATCH"
+        ],
+        "L3": [
+          "DELEGATION_HASH_MISMATCH"
+        ]
+      },
+      "earliest_layer": "L2",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "unsealed_tail_deleted",
+      "category": "gap",
+      "description": "Receipts written after the last anchor are deleted",
+      "expected": null,
+      "detected": false,
+      "codes": [],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": []
+      },
+      "earliest_layer": null,
+      "detail": "",
+      "error": null
+    }
+  ],
+  "benchmarks": {
+    "gateway_overhead": {
+      "backend": "memory",
+      "direct_tool": {
+        "n": 300,
+        "mean_ms": 0.0013,
+        "p50_ms": 0.0009,
+        "p95_ms": 0.0023
+      },
+      "gateway": {
+        "n": 300,
+        "mean_ms": 0.4662,
+        "p50_ms": 0.4193,
+        "p95_ms": 0.7403
+      }
+    },
+    "scaling": [
+      {
+        "receipts": 99,
+        "seal_ms": 1.672,
+        "verify_ms": 22.05,
+        "proof_ms": 2.602,
+        "proof_steps": 7,
+        "bytes_per_receipt": 810,
+        "findings": 0
+      },
+      {
+        "receipts": 499,
+        "seal_ms": 7.147,
+        "verify_ms": 92.307,
+        "proof_ms": 11.814,
+        "proof_steps": 9,
+        "bytes_per_receipt": 810,
+        "findings": 0
+      },
+      {
+        "receipts": 999,
+        "seal_ms": 12.487,
+        "verify_ms": 183.559,
+        "proof_ms": 23.522,
+        "proof_steps": 10,
+        "bytes_per_receipt": 810,
+        "findings": 0
+      }
+    ],
+    "postgres_gateway_overhead": {
+      "backend": "postgres",
+      "direct_tool": {
+        "n": 100,
+        "mean_ms": 0.0064,
+        "p50_ms": 0.0076,
+        "p95_ms": 0.0095
+      },
+      "gateway": {
+        "n": 100,
+        "mean_ms": 129.7965,
+        "p50_ms": 143.5321,
+        "p95_ms": 166.4249
+      }
+    },
+    "anchor_latency": {
+      "anchor_write": {
+        "n": 5,
+        "mean_ms": 1775.3113,
+        "p50_ms": 1928.2712,
+        "p95_ms": 1937.9404
+      },
+      "anchor_read": {
+        "n": 5,
+        "mean_ms": 64.0714,
+        "p50_ms": 64.3798,
+        "p95_ms": 70.3307
+      }
+    }
+  }
+}
