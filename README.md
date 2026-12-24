@@ -1,6 +1,58 @@
 # secure-ai-agent-ledger
 Secure blockchain-based audit and authorization system for AI agents
 
+## Local setup (Windows / PowerShell)
+
+**Prerequisites:** Python 3.12, Docker Desktop, and Ollama (or a Gemini API key).
+Run these commands from the repository root.
+
+1. **Environment:** create and activate a virtual environment, then install dependencies:
+   ```powershell
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   pip install -r backend/requirements.txt
+   ```
+2. **Configuration:** copy `.env.example` to `.env` and fill in the values:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+   Never commit `.env`. Select Ollama or Gemini and configure the corresponding
+   model or API key. For PostgreSQL, also set `POSTGRES_USER`,
+   `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_ADMIN_URL`,
+   `LEDGER_APP_PASSWORD`, `DATABASE_URL`, and `STORAGE_BACKEND=postgres`.
+   The template may not list all of these. `DATABASE_ADMIN_URL` must connect
+   with the PostgreSQL administrator credentials; `DATABASE_URL` must connect
+   as `ledger_app` with `LEDGER_APP_PASSWORD`. From the host, use port 5433
+   unless `POSTGRES_PORT` is changed. Set `KEY_STORE_DIR=.keys` to persist
+   signing keys.
+3. **Besu network files:** the node key is not committed. For a fresh network,
+   generate it once:
+   ```powershell
+   docker run --rm -v "${PWD}\besu:/work" hyperledger/besu:latest operator generate-blockchain-config --config-file=/work/qbftConfigFile.json --to=/work/networkFiles --private-key-file-name=key
+   Copy-Item besu\networkFiles\genesis.json besu\genesis.json
+   $k = Get-ChildItem besu\networkFiles\keys -Recurse -Filter key | Select-Object -First 1
+   Copy-Item $k.FullName besu\node.key
+   ```
+   Keep the generated node key, genesis file, and Besu volume together. Do not
+   regenerate them for an existing network: the new validator and genesis will
+   not match its stored chain.
+4. **Start services:** run `docker compose up -d` to start PostgreSQL and Besu.
+   Check `docker compose ps` and wait for PostgreSQL to be healthy.
+5. **Initialise:** run `python -m database.init_db`, then
+   `python -m blockchain.build` and `python -m blockchain.deploy`. Put the
+   printed address in `.env` as `ANCHOR_CONTRACT_ADDRESS`.
+6. **Run the API:** run
+   `python -m uvicorn backend.app.main:app --reload --port 8080`, then open
+   http://127.0.0.1:8080/docs.
+7. **Tests:** run `python -m pytest backend/tests -v`. Database and chain tests
+   are opt-in. Set `$env:RUN_DB_TESTS = "1"` and/or
+   `$env:RUN_CHAIN_TESTS = "1"` before running pytest to include them.
+
+**Notes**
+- `docker compose down -v` deletes the database and local chain volumes,
+  including all on-chain anchors. Use `docker compose down` to stop safely.
+- Besu uses a single-validator development chain and a public dev anchor key.
+  Use them for local development only.
 
 # how to start server and run API's
 ** double click on Docker Desktop ** - check Engine running status in left down.
