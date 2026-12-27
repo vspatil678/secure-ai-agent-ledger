@@ -5,16 +5,26 @@ from backend.app.api.routes.agents import router as agents_router
 from backend.app.core.config import settings
 from backend.app.api.routes.audit import router as audit_router
 from fastapi.middleware.cors import CORSMiddleware
+from auth.tokens import validate_config
+from backend.app.api.routes.auth import router as auth_router
+from backend.app.api.routes.admin import router as admin_router
+
+validate_config()
 
 # Create the FastAPI application
 app = FastAPI(
     title=settings.APP_NAME,
-    version=settings.APP_VERSION
+    version=settings.APP_VERSION,
+    docs_url="/docs" if settings.DEBUG else None,
+    redoc_url=None,
+    openapi_url="/openapi.json" if settings.DEBUG else None,
 )
 
 app.include_router(health_router)
 app.include_router(agents_router)
 app.include_router(audit_router)
+app.include_router(auth_router)
+app.include_router(admin_router)
 
 origins = [o.strip() for o in settings.CORS_ALLOW_ORIGINS.split(",") if o.strip()]
 if "*" in origins:
@@ -24,6 +34,6 @@ if origins:
         CORSMiddleware,
         allow_origins=origins,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type"],
+        allow_headers=["Content-Type", "Authorization"],
         allow_credentials=False,
     )

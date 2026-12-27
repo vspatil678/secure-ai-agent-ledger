@@ -37,6 +37,13 @@ class Settings(BaseSettings):
     ANCHOR_CONTRACT_ADDRESS: str = ""
 
 
+# authentication and authorization settings
+    AUTH_JWT_SECRET: str = ""
+    AUTH_JWT_ISSUER: str = "ai-agent-ledger"
+    AUTH_TOKEN_TTL_MINUTES: int = 15
+    LOGIN_MAX_FAILURES: int = 5
+    LOGIN_LOCKOUT_SECONDS: int = 300
+
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",

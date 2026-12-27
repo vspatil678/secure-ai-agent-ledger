@@ -1,8 +1,17 @@
-import os
+import sys
 
-os.environ["CORS_ALLOW_ORIGINS"] = "http://localhost:4200"
-# unit tests never need a chain
-os.environ["ANCHOR_BACKEND"] = "none"
-# Unit tests must never touch PostgreSQL or the on-disk key store.
-os.environ["STORAGE_BACKEND"] = "memory"
-os.environ["KEY_STORE_DIR"] = ""
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _default_admin_user(request):
+    main = sys.modules.get("backend.app.main")
+    if main is None or request.node.get_closest_marker("real_auth"):
+        yield
+        return
+    from auth.deps import get_current_user
+    from auth.users import User
+
+    main.app.dependency_overrides[get_current_user] = lambda: User("test-admin", "admin", "x")
+    yield
+    main.app.dependency_overrides.pop(get_current_user, None)

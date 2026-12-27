@@ -33,6 +33,8 @@ def main() -> None:
             name = sql.Identifier(table)
             conn.execute(sql.SQL("REVOKE ALL ON {} FROM {}").format(name, role))
             conn.execute(sql.SQL("GRANT SELECT, INSERT ON {} TO {}").format(name, role))
+            conn.execute(sql.SQL("REVOKE ALL ON users FROM {}").format(role))
+            conn.execute(sql.SQL("GRANT SELECT ON users TO {}").format(role))
 
     print("Database initialised.")
 

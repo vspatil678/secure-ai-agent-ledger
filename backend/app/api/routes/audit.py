@@ -7,8 +7,10 @@ from audit.receipts import audit_log, verify_chain
 from audit.verifier import verify_all
 from blockchain.anchor_client import get_anchor_client
 from blockchain.anchoring import fetch_anchors
+from fastapi import APIRouter, Depends, HTTPException
+from auth.deps import require_viewer
 
-router = APIRouter(prefix="/audit", tags=["Audit"])
+router = APIRouter(prefix="/audit", tags=["Audit"], dependencies=[Depends(require_viewer)])
 
 MAX_BUNDLE_RECEIPTS = 5000
 

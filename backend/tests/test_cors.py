@@ -29,3 +29,20 @@ def test_other_origin_is_refused():
 def test_credentials_are_not_allowed():
     response = preflight("http://localhost:4200")
     assert "access-control-allow-credentials" not in response.headers
+
+def test_authorization_header_is_allowed():
+    response = client.options(
+        "/audit/wf-x/verify",
+        headers={
+            "Origin": "http://localhost:4200",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "authorization",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:4200"
+    allowed_headers = {
+        header.strip().lower()
+        for header in response.headers["access-control-allow-headers"].split(",")
+    }
+    assert "authorization" in allowed_headers

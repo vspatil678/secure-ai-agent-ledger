@@ -21,10 +21,10 @@ def test_health():
     assert response.json()["status"] == "healthy"
 
 
-def test_execute_agent(monkeypatch):
+def test_execute_agent(monkeypatch, authenticated_client):
     monkeypatch.setattr(agents_route, "workflow", FakeWorkflow())
 
-    response = client.post("/agents/execute", json={"prompt": "hello"})
+    response = authenticated_client.post("/agents/execute", json={"prompt": "hello"})
 
     assert response.status_code == 200
     body = response.json()
@@ -34,6 +34,6 @@ def test_execute_agent(monkeypatch):
     assert body["anchor_status"] == "disabled"
 
 
-def test_empty_prompt_rejected():
-    response = client.post("/agents/execute", json={"prompt": ""})
+def test_empty_prompt_rejected(authenticated_client):
+    response = authenticated_client.post("/agents/execute", json={"prompt": ""})
     assert response.status_code == 422

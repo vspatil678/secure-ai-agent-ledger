@@ -6,8 +6,10 @@ from agents.orchestration.graph import create_agent_graph
 from backend.app.models.agent import AgentRequest, AgentResponse
 from blockchain.anchor_client import get_anchor_client
 from blockchain.anchoring import anchor_workflow_safely
+from fastapi import APIRouter, Depends
+from auth.deps import require_operator
 
-router = APIRouter(prefix="/agents", tags=["Agents"])
+router = APIRouter(prefix="/agents", tags=["Agents"], dependencies=[Depends(require_operator)])
 
 workflow = create_agent_graph()
 
