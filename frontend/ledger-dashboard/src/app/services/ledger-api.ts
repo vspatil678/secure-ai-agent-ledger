@@ -2,7 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
-import { Batch, ProofResponse, Receipt, RunResult, VerifyReport } from '../models/models';
+import { Batch, ProofResponse, Receipt, RevokeReason, RevokeResult, RunResult, VerifyReport } from '../models/models';
 import { environment } from '../../environments/environment';
 
 const API = environment.apiBaseUrl.replace(/\/+$/, '');
@@ -51,5 +51,16 @@ export class LedgerApi {
 
   verifyBundle(id: string, receipts: Receipt[]): Observable<VerifyReport> {
     return this.http.post<VerifyReport>(this.audit(id, 'verify-bundle'), { receipts });
+  }
+
+    revokeDelegation(
+    delegationId: string,
+    workflowId: string,
+    reason: RevokeReason,
+  ): Observable<RevokeResult> {
+    return this.http.post<RevokeResult>(
+      `${API}/admin/delegations/${encodeURIComponent(delegationId)}/revoke`,
+      { workflow_id: workflowId, reason },
+    );
   }
 }

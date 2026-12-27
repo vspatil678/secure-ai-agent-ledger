@@ -1,4 +1,8 @@
 <div class="shell">
+  <div class="userbar">
+    <span>Signed in as <strong>{{ auth.username() }}</strong> ({{ auth.role() }})</span>
+    <button type="button" (click)="auth.logout()">Sign out</button>
+  </div>
   <header class="hero">
     <h1>AI Agent Ledger</h1>
     <p>Signed evidence, independent verification and on-chain anchors for agent activity.</p>
@@ -8,29 +12,35 @@
     <div class="banner" role="alert">{{ error() }}</div>
   }
 
-  <section class="card">
-    <h2>Run a task</h2>
-    <p class="hint">Sends the prompt to the backend agents. Each run makes several LLM calls, so it can take a while.</p>
-    <label for="prompt" class="sr-only">Task prompt</label>
-    <textarea id="prompt" rows="3" [value]="prompt()" (input)="onPrompt($event)"></textarea>
-    <div class="actions">
-      <button type="button" class="primary" (click)="run()" [disabled]="running() || !prompt().trim()">
-        {{ running() ? 'Running…' : 'Run task' }}
-      </button>
-    </div>
-    @if (lastRun(); as run) {
-      <div class="note">
-        <p>
-          Run finished with status <strong>{{ run.execution_status }}</strong>. Anchoring:
-          <strong>{{ run.anchor_status }}</strong>.
-        </p>
-        <details>
-          <summary>Agent response</summary>
-          <p class="pre">{{ run.response }}</p>
-        </details>
+  @if (auth.canOperate()) {
+    <section class="card">
+      <h2>Run a task</h2>
+      <p class="hint">Sends the prompt to the backend agents. Each run makes several LLM calls, so it can take a while.</p>
+      <label for="prompt" class="sr-only">Task prompt</label>
+      <textarea id="prompt" rows="3" [value]="prompt()" (input)="onPrompt($event)"></textarea>
+      <div class="actions">
+        <button type="button" class="primary" (click)="run()" [disabled]="running() || !prompt().trim()">
+          {{ running() ? 'Running…' : 'Run task' }}
+        </button>
       </div>
-    }
-  </section>
+      @if (lastRun(); as run) {
+        <div class="note">
+          <p>
+            Run finished with status <strong>{{ run.execution_status }}</strong>. Anchoring:
+            <strong>{{ run.anchor_status }}</strong>.
+          </p>
+          <details>
+            <summary>Agent response</summary>
+            <p class="pre">{{ run.response }}</p>
+          </details>
+        </div>
+      }
+    </section>
+  } @else {
+    <section class="card">
+      <p class="hint">Your role can inspect and verify workflows, but not run tasks.</p>
+    </section>
+  }
 
   <section class="card">
     <h2>Open a workflow</h2>
@@ -100,9 +110,39 @@
           @if (d.parentMissing) {
             <span class="tag bad">parent issuance not recorded</span>
           }
+          @if (revokedIds().has(d.delegationId)) {
+            <span class="tag bad">revoked</span>
+          } @else if (auth.isAdmin()) {
+            <button type="button" class="link" (click)="askRevoke(d.delegationId)" [disabled]="loading() || revokeBusy()">Revoke</button>
+          }
         </div>
       } @empty {
         <p class="muted">No delegation issuances recorded.</p>
+      }
+      @if (auth.isAdmin()) {
+        @if (revokeTarget(); as target) {
+          <div class="note">
+            <p>
+              Revoke delegation <code>{{ short(target, 12) }}</code>? This cannot be undone, and it also
+              stops every delegation issued beneath it.
+            </p>
+            <label for="revoke-reason">Reason</label>
+            <select id="revoke-reason" (change)="onReason($event)" [disabled]="revokeBusy()">
+              @for (r of revokeReasons; track r.value) {
+                <option [value]="r.value" [selected]="r.value === revokeReason()">{{ r.label }}</option>
+              }
+            </select>
+            <div class="actions">
+              <button type="button" class="primary" (click)="confirmRevoke()" [disabled]="revokeBusy()">
+                {{ revokeBusy() ? 'Revoking…' : 'Confirm revoke' }}
+              </button>
+              <button type="button" (click)="cancelRevoke()" [disabled]="revokeBusy()">Cancel</button>
+            </div>
+          </div>
+        }
+      }
+      @if (revokeNote()) {
+        <p class="hint warn" role="status">{{ revokeNote() }}</p>
       }
     </section>
 

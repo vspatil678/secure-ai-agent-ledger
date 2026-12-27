@@ -2,10 +2,11 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { forkJoin } from 'rxjs';
 
 import { LedgerApi, describeError } from '../services/ledger-api';
-import { Batch, Finding, ProofResponse, Receipt, RunResult, VerifyReport } from '../models/models';
+import { Batch, Finding, ProofResponse, Receipt, RevokeReason, RunResult, VerifyReport } from '../models/models';
 import { delegationRows } from '../utils/delegation-tree';
 import { explainFinding } from '../utils/finding-text';
 import { TamperKind, tamper } from '../utils/tamper';
+import { AuthService } from '../auth/auth.service';
 
 const RECENT_KEY = 'ledger.recentWorkflows';
 const RECENT_MAX = 8;
@@ -28,12 +29,13 @@ function loadRecent(): string[] {
 }
 
 @Component({
-  selector: 'app-root',
+  selector: 'app-dashboard',
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {
+export class Dashboard {
+  protected readonly auth = inject(AuthService);
   private readonly api = inject(LedgerApi);
   private openToken = 0;
 
@@ -51,6 +53,24 @@ export class App {
   protected readonly batches = signal<Batch[]>([]);
   protected readonly report = signal<VerifyReport | null>(null);
   protected readonly delegations = computed(() => delegationRows(this.receipts()));
+  protected readonly revokeReasons: { value: RevokeReason; label: string }[] = [
+    { value: 'policy_violation', label: 'Policy violation' },
+    { value: 'key_compromise', label: 'Key compromise' },
+    { value: 'task_cancelled', label: 'Task cancelled' },
+    { value: 'other', label: 'Other' },
+  ];
+  protected readonly revokeTarget = signal<string | null>(null);
+  protected readonly revokeReason = signal<RevokeReason>('policy_violation');
+  protected readonly revokeBusy = signal(false);
+  protected readonly revokeNote = signal('');
+  protected readonly revokedIds = computed(
+    () => new Set(
+      this.receipts()
+        .filter((r) => r.event_type === 'delegation_revoked')
+        .map((r) => r.delegation_id)
+        .filter((id): id is string => typeof id === 'string' && id.length > 0),
+    ),
+  );
 
   protected readonly proof = signal<ProofResponse | null>(null);
   protected readonly proofError = signal('');
@@ -79,6 +99,9 @@ export class App {
   }
 
   protected run(): void {
+    if (!this.auth.canOperate()) {
+      return;
+    }
     const text = this.prompt().trim();
     if (!text || this.running()) {
       return;
@@ -102,6 +125,10 @@ export class App {
     const workflowId = id.trim();
     if (!workflowId) {
       return;
+    }
+    this.revokeTarget.set(null);
+    if (workflowId !== this.activeId()) {
+      this.revokeNote.set('');
     }
     const token = ++this.openToken;
     this.loading.set(true);
@@ -134,6 +161,58 @@ export class App {
         }
         this.loading.set(false);
         this.error.set(describeError(err));
+      },
+    });
+  }
+
+  protected askRevoke(delegationId: string): void {
+    if (!this.auth.isAdmin() || this.loading() || this.revokeBusy()) {
+      return;
+    }
+    this.revokeNote.set('');
+    this.revokeReason.set('policy_violation');
+    this.revokeTarget.set(delegationId);
+  }
+
+  protected cancelRevoke(): void {
+    this.revokeTarget.set(null);
+  }
+
+  protected onReason(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    const reason = this.revokeReasons.find((item) => item.value === value);
+    if (reason) {
+      this.revokeReason.set(reason.value);
+    }
+  }
+
+  protected confirmRevoke(): void {
+    const delegationId = this.revokeTarget();
+    const workflowId = this.activeId();
+    if (
+      !this.auth.isAdmin() || !delegationId || !workflowId || this.loading() ||
+      this.revokeBusy() || this.revokedIds().has(delegationId)
+    ) {
+      return;
+    }
+    const token = this.openToken;
+    this.revokeBusy.set(true);
+    this.revokeNote.set('');
+    this.api.revokeDelegation(delegationId, workflowId, this.revokeReason()).subscribe({
+      next: (result) => {
+        this.revokeBusy.set(false);
+        this.revokeTarget.set(null);
+        this.revokeNote.set(
+          `Revoked delegation ${delegationId} in workflow ${workflowId}. ` +
+          `Recorded as receipt #${result.receipt_sequence_no} (anchoring: ${result.anchor_status}).`,
+        );
+        if (token === this.openToken && workflowId === this.activeId()) {
+          this.open(workflowId);
+        }
+      },
+      error: (err: unknown) => {
+        this.revokeBusy.set(false);
+        this.revokeNote.set(`Workflow ${workflowId}: ${describeError(err)}`);
       },
     });
   }
@@ -216,6 +295,8 @@ export class App {
         return `${r.agent_id ?? '?'} requests ${r.action ?? '?'}`;
       case 'outcome':
         return `${r.status ?? '?'}${r.reason_code && r.reason_code !== 'OK' ? ` (${r.reason_code})` : ''}`;
+      case 'delegation_revoked':
+        return `revoked by ${r.revoked_by ?? '?'} (${r.reason ?? '?'})`;
       default:
         return '';
     }

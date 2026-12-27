@@ -14,6 +14,8 @@ export interface Receipt {
   reason_code?: string;
   issuer_id?: string;
   delegation_id?: string;
+  revoked_by?: string;
+  reason?: string;
   parent_delegation_id?: string;
   allowed_actions?: string[];
   expires_at_utc?: string;
@@ -80,4 +82,14 @@ export interface RunResult {
   response: string;
   anchor_status: string;
   anchor_tx_hashes: string[];
+}
+
+export type RevokeReason = 'key_compromise' | 'task_cancelled' | 'policy_violation' | 'other';
+
+export interface RevokeResult {
+  delegation_id: string;
+  workflow_id: string;
+  revoked_by: string;
+  receipt_sequence_no: number;
+  anchor_status: string;
 }
