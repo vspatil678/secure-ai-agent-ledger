@@ -3,6 +3,9 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { Batch, ProofResponse, Receipt, RunResult, VerifyReport } from '../models/models';
+import { environment } from '../../environments/environment';
+
+const API = environment.apiBaseUrl.replace(/\/+$/, '');
 
 export function describeError(err: unknown): string {
   if (err instanceof HttpErrorResponse) {
@@ -23,11 +26,11 @@ export class LedgerApi {
   private readonly http = inject(HttpClient);
 
   private audit(id: string, path: string): string {
-    return `/audit/${encodeURIComponent(id)}/${path}`;
+    return `${API}/audit/${encodeURIComponent(id)}/${path}`;
   }
 
   runTask(prompt: string): Observable<RunResult> {
-    return this.http.post<RunResult>('/agents/execute', { prompt });
+    return this.http.post<RunResult>(`${API}/agents/execute`, { prompt });
   }
 
   receipts(id: string): Observable<{ workflow_id: string; receipts: Receipt[] }> {

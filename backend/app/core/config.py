@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     APP_NAME: str = "Secure AI Agent Ledger"
     APP_VERSION: str = "0.1.0"
     DEBUG: bool = True
+    CORS_ALLOW_ORIGINS: str = ""   # comma-separated exact origins; empty disables CORS
 
     LLM_PROVIDER: str = "ollama"
 
