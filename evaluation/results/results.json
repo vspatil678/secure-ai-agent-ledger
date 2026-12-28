@@ -1,7 +1,7 @@
 {
   "meta": {
-    "timestamp_utc": "2026-12-28T10:03:10+00:00",
-    "commit": "bd05c84",
+    "timestamp_utc": "2026-12-28T10:52:40+00:00",
+    "commit": "dddedac",
     "python": "3.12.10",
     "platform": "Windows-11-10.0.26200-SP0",
     "calls": 300,
@@ -669,41 +669,41 @@
       "backend": "memory",
       "direct_tool": {
         "n": 300,
-        "mean_ms": 0.001,
-        "p50_ms": 0.0008,
-        "p95_ms": 0.0023
+        "mean_ms": 0.0007,
+        "p50_ms": 0.0007,
+        "p95_ms": 0.0009
       },
       "gateway": {
         "n": 300,
-        "mean_ms": 0.3955,
-        "p50_ms": 0.3327,
-        "p95_ms": 0.6952
+        "mean_ms": 0.3161,
+        "p50_ms": 0.3092,
+        "p95_ms": 0.3356
       }
     },
     "scaling": [
       {
         "receipts": 99,
-        "seal_ms": 1.0,
-        "verify_ms": 14.053,
-        "proof_ms": 1.889,
+        "seal_ms": 1.411,
+        "verify_ms": 17.076,
+        "proof_ms": 3.063,
         "proof_steps": 7,
         "bytes_per_receipt": 810,
         "findings": 0
       },
       {
         "receipts": 499,
-        "seal_ms": 5.649,
-        "verify_ms": 101.303,
-        "proof_ms": 22.906,
+        "seal_ms": 6.006,
+        "verify_ms": 83.197,
+        "proof_ms": 17.767,
         "proof_steps": 9,
         "bytes_per_receipt": 810,
         "findings": 0
       },
       {
         "receipts": 999,
-        "seal_ms": 9.597,
-        "verify_ms": 142.389,
-        "proof_ms": 18.954,
+        "seal_ms": 8.59,
+        "verify_ms": 128.599,
+        "proof_ms": 17.396,
         "proof_steps": 10,
         "bytes_per_receipt": 810,
         "findings": 0
@@ -713,29 +713,29 @@
       "backend": "postgres",
       "direct_tool": {
         "n": 100,
-        "mean_ms": 0.0042,
-        "p50_ms": 0.0038,
-        "p95_ms": 0.0068
+        "mean_ms": 0.0031,
+        "p50_ms": 0.0028,
+        "p95_ms": 0.0038
       },
       "gateway": {
         "n": 100,
-        "mean_ms": 100.6392,
-        "p50_ms": 95.5377,
-        "p95_ms": 128.6426
+        "mean_ms": 100.2236,
+        "p50_ms": 93.555,
+        "p95_ms": 139.1233
       }
     },
     "anchor_latency": {
       "anchor_write": {
         "n": 5,
-        "mean_ms": 1680.8097,
-        "p50_ms": 1951.216,
-        "p95_ms": 1981.6641
+        "mean_ms": 1676.7121,
+        "p50_ms": 1964.617,
+        "p95_ms": 1969.8552
       },
       "anchor_read": {
         "n": 5,
-        "mean_ms": 32.4695,
-        "p50_ms": 32.6513,
-        "p95_ms": 46.773
+        "mean_ms": 24.6045,
+        "p50_ms": 23.5802,
+        "p95_ms": 30.9055
       }
     }
   }

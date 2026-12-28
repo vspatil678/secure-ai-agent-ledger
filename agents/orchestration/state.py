@@ -1,9 +1,10 @@
 import operator
-from typing import Annotated, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 
 
 class AgentState(TypedDict):
     workflow_id: str
+    llm_provider: NotRequired[str]
     user_input: str
     research_output: str
     analysis_output: str

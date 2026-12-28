@@ -2,7 +2,7 @@ from agents.analysis_agent.agent import ANALYSIS_AGENT_ID
 from agents.models.delegation import DelegationRecord
 from agents.research_agent.agent import RESEARCH_AGENT_ID
 from backend.app.core.config import settings
-from llm.factory import create_llm
+from llm.factory import create_llm, settings_for_provider
 from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
 from authorization.issuance import record_issuance
@@ -38,7 +38,7 @@ def root_plan(state: dict) -> dict:
 
 
 def root_finalize(state: dict) -> dict:
-    llm = create_llm(settings)
+    llm = create_llm(settings_for_provider(settings, state.get("llm_provider")))
 
     prompt = f"""
     You are the Root AI Agent. Write a clear, accurate final answer

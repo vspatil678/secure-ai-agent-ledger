@@ -7,7 +7,7 @@ from backend.app.core.config import settings
 from gateway.models import ToolRequest, ToolResult
 from gateway.secure_gateway import ToolGateway
 from gateway.tools import TOOL_DESCRIPTIONS
-from llm.factory import create_llm
+from llm.factory import create_llm, settings_for_provider
 
 RESEARCH_AGENT_ID = "research-agent"
 RESEARCH_WORKER_ID = "research-worker"
@@ -121,7 +121,7 @@ def research_agent(state: dict) -> dict:
         (d for d in state["delegations"] if d["agent_id"] == RESEARCH_AGENT_ID),
         None,
     )
-    llm = create_llm(settings)
+    llm = create_llm(settings_for_provider(settings, state.get("llm_provider")))
 
     tool_results: list[dict] = []
     sub_delegations: list[dict] = []

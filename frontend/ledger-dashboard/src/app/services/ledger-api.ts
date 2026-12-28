@@ -7,6 +7,8 @@ import { environment } from '../../environments/environment';
 
 const API = environment.apiBaseUrl.replace(/\/+$/, '');
 
+export type LlmProvider = 'ollama' | 'gemini';
+
 export function describeError(err: unknown): string {
   if (err instanceof HttpErrorResponse) {
     const detail = (err.error as { detail?: unknown } | null)?.detail;
@@ -29,8 +31,11 @@ export class LedgerApi {
     return `${API}/audit/${encodeURIComponent(id)}/${path}`;
   }
 
-  runTask(prompt: string): Observable<RunResult> {
-    return this.http.post<RunResult>(`${API}/agents/execute`, { prompt });
+  runTask(prompt: string, provider: LlmProvider | null = null): Observable<RunResult> {
+    return this.http.post<RunResult>(
+      `${API}/agents/execute`,
+      provider ? { prompt, llm_provider: provider } : { prompt },
+    );
   }
 
   receipts(id: string): Observable<{ workflow_id: string; receipts: Receipt[] }> {

@@ -12,7 +12,7 @@ from backend.app.core.config import settings
 from backend.app.models.agent import AgentRequest, AgentResponse
 from blockchain.anchor_client import get_anchor_client
 from blockchain.anchoring import anchor_workflow_safely
-from llm.factory import llm_identity
+from llm.factory import llm_identity, settings_for_provider
 
 router = APIRouter(prefix="/agents", tags=["Agents"], dependencies=[Depends(require_operator)])
 
@@ -21,6 +21,11 @@ workflow = create_agent_graph()
 
 @router.post("/execute", response_model=AgentResponse)
 def execute_agent(request: AgentRequest, user: User = Depends(require_operator)):
+    try:
+        selected_settings = settings_for_provider(settings, request.llm_provider)
+    except ValueError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+
     workflow_id = str(uuid4())
 
     # The start receipt comes first. If it can't be written, nothing runs.
@@ -34,7 +39,7 @@ def execute_agent(request: AgentRequest, user: User = Depends(require_operator))
                 "prompt_hash": sha256_hex(request.prompt.encode("utf-8")),
                 "prompt_chars": len(request.prompt),
                 "lifecycle_version": LIFECYCLE_VERSION,
-                **llm_identity(settings),
+                **llm_identity(selected_settings),
             },
         )
     except Exception:
@@ -44,6 +49,7 @@ def execute_agent(request: AgentRequest, user: User = Depends(require_operator))
 
     initial_state = {
         "workflow_id": workflow_id,
+        "llm_provider": selected_settings.LLM_PROVIDER,
         "user_input": request.prompt,
         "research_output": "",
         "analysis_output": "",

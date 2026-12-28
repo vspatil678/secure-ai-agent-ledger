@@ -17,7 +17,10 @@ Run these commands from the repository root.
    Copy-Item .env.example .env
    ```
    Never commit `.env`. Select Ollama or Gemini and configure the corresponding
-   model or API key. For PostgreSQL, also set `POSTGRES_USER`,
+   model or API key. The dashboard can select Ollama or Gemini for each task;
+   "Server default" uses `LLM_PROVIDER`. Configure `OLLAMA_MODEL` and
+   `GEMINI_MODEL` on the server, and set `GOOGLE_API_KEY` before using Gemini.
+   Cloud models receive the prompt and agent-generated content. For PostgreSQL, also set `POSTGRES_USER`,
    `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_ADMIN_URL`,
    `LEDGER_APP_PASSWORD`, `DATABASE_URL`, and `STORAGE_BACKEND=postgres`.
    The template may not list all of these. `DATABASE_ADMIN_URL` must connect

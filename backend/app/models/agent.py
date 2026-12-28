@@ -1,8 +1,11 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
 class AgentRequest(BaseModel):
     prompt: str = Field(min_length=1)
+    llm_provider: Literal["ollama", "gemini"] | None = None
 
 
 class AgentResponse(BaseModel):

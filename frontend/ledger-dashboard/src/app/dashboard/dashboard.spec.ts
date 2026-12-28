@@ -159,6 +159,27 @@ describe('Dashboard', () => {
       expect(root.textContent).toContain('Revoke');
     });
 
+    it('sends the selected provider and shows provider configuration errors', () => {
+      auth.role.set('operator');
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const select = root.querySelector<HTMLSelectElement>('#llm-provider')!;
+      select.value = 'gemini';
+      select.dispatchEvent(new Event('change'));
+      expect(root.textContent).toContain('Cloud providers receive the prompt');
+      clickButton('Run task');
+      expect(select.disabled).toBe(true);
+      const request = http.expectOne(`${API_BASE}/agents/execute`);
+      expect(request.request.body.llm_provider).toBe('gemini');
+      request.flush(
+        { detail: 'Google Gemini requires GOOGLE_API_KEY in the server configuration.' },
+        { status: 503, statusText: 'Service Unavailable' },
+      );
+      fixture.detectChanges();
+      expect(select.disabled).toBe(false);
+      expect(root.textContent).toContain('Google Gemini requires GOOGLE_API_KEY');
+    });
+
     it('cancels revocation without sending a request', () => {
       auth.role.set('admin');
       fixture.detectChanges();

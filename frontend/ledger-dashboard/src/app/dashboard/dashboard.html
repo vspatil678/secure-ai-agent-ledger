@@ -1,21 +1,49 @@
 <div class="shell">
-  <div class="userbar">
-    <span>Signed in as <strong>{{ auth.username() }}</strong> ({{ auth.role() }})</span>
-    <button type="button" (click)="auth.logout()">Sign out</button>
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" fill="none"><path d="M16 3 26 7v7c0 6-4 11-10 14C10 25 6 20 6 14V7l10-4Z" stroke="currentColor" stroke-width="2"/><path d="m11.5 15.5 3 3 6-6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      <span class="brand-name">AI Agent Ledger <small>SECURITY WORKSPACE</small></span>
+    </div>
+    <div class="userbar">
+      <span class="user-avatar" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="8" r="3.5" stroke="currentColor" stroke-width="1.7"/><path d="M5 20c0-4 3-6 7-6s7 2 7 6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      </span>
+      <span class="user-info"><strong [title]="auth.username()">{{ auth.username() }}</strong><small>{{ auth.role() }}</small></span>
+      <button type="button" (click)="auth.logout()">Sign out</button>
+    </div>
   </div>
   <header class="hero">
-    <h1>AI Agent Ledger</h1>
-    <p>Signed evidence, independent verification and on-chain anchors for agent activity.</p>
+    <div class="hero-content">
+      <p class="hero-kicker"><span></span> AUDIT &amp; VERIFICATION WORKSPACE</p>
+      <h1>AI Agent Ledger</h1>
+      <p>Signed evidence, independent verification and on-chain anchors for agent activity.</p>
+    </div>
+    <div class="hero-art" aria-hidden="true">
+      <div class="hero-art-inner">
+        <svg viewBox="0 0 72 72" fill="none"><path d="M36 8 57 16v16c0 13-9 23-21 29C24 55 15 45 15 32V16L36 8Z" stroke="currentColor" stroke-width="2"/><path d="m26 34 7 7 14-14" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+    </div>
   </header>
 
   @if (error()) {
     <div class="banner" role="alert">{{ error() }}</div>
   }
 
+  <div class="workspace-grid">
   @if (auth.canOperate()) {
-    <section class="card">
+    <section class="card task-card">
+      <p class="section-kicker">01 / WORKSPACE</p>
       <h2>Run a task</h2>
       <p class="hint">Sends the prompt to the backend agents. Each run makes several LLM calls, so it can take a while.</p>
+      <label for="llm-provider">Model provider</label>
+      <select id="llm-provider" [value]="llmProvider() ?? ''" (change)="onLlmProvider($event)" [disabled]="running()">
+        <option value="">Server default (may be cloud)</option>
+        <option value="ollama">Ollama (local)</option>
+        <option value="gemini">Google Gemini (cloud)</option>
+      </select>
+      <p class="hint">Cloud providers receive the prompt and agent-generated content. Gemini requires a server-configured API key.</p>
       <label for="prompt" class="sr-only">Task prompt</label>
       <textarea id="prompt" rows="3" [value]="prompt()" (input)="onPrompt($event)"></textarea>
       <div class="actions">
@@ -37,13 +65,17 @@
       }
     </section>
   } @else {
-    <section class="card">
+    <section class="card task-card">
+      <p class="section-kicker">01 / WORKSPACE</p>
+      <h2>Run a task</h2>
       <p class="hint">Your role can inspect and verify workflows, but not run tasks.</p>
     </section>
   }
 
-  <section class="card">
+  <section class="card workflow-card">
+    <p class="section-kicker">02 / EXPLORE</p>
     <h2>Open a workflow</h2>
+    <p class="hint">Find a workflow by ID or select one you recently opened.</p>
     <form class="inline" (submit)="onOpenSubmit($event)">
       <input
         type="text"
@@ -57,6 +89,7 @@
       </button>
     </form>
     @if (recent().length) {
+      <p class="recent-label">RECENT WORKFLOWS</p>
       <div class="chips" aria-label="Recent workflows">
         @for (id of recent(); track id) {
           <button type="button" class="chip" (click)="open(id)">{{ id }}</button>
@@ -64,11 +97,16 @@
       </div>
     }
   </section>
+  </div>
 
   @if (report(); as rep) {
-    <section class="card">
+    <section class="card verification-card">
       <div class="title-row">
-        <h2>Verification</h2>
+        <div>
+          <p class="section-kicker">03 / INTEGRITY</p>
+          <h2>Verification</h2>
+          <p class="hint">A summary of the evidence for this workflow.</p>
+        </div>
         <span class="badge" [class.ok]="rep.valid" [class.bad]="!rep.valid">
           {{ rep.valid ? 'No findings' : rep.findings.length + ' finding(s)' }}
         </span>
@@ -116,7 +154,8 @@
       }
     </section>
 
-    <section class="card">
+    <section class="card delegation-card">
+      <p class="section-kicker">04 / AUTHORIZATION</p>
       <h2>Delegation chain</h2>
       <p class="hint">Rebuilt from the signed issuance receipts, not from application state.</p>
       @for (d of delegations(); track d.delegationId) {
@@ -162,8 +201,10 @@
       }
     </section>
 
-    <section class="card">
+    <section class="card receipts-card">
+      <p class="section-kicker">05 / EVIDENCE</p>
       <h2>Audit receipts</h2>
+      <p class="hint">Review the signed events that make up this workflow.</p>
       <div class="table-wrap">
         <table>
           <thead>
@@ -206,8 +247,10 @@
       }
     </section>
 
-    <section class="card">
+    <section class="card batches-card">
+      <p class="section-kicker">06 / COMMITMENTS</p>
       <h2>Batches and anchors</h2>
+      <p class="hint">Sealed receipt batches and their anchoring status.</p>
       @for (b of batches(); track b.batch_id) {
         @let state = anchorState(b, rep);
         <div class="batch">
@@ -223,7 +266,8 @@
       }
     </section>
 
-    <section class="card">
+    <section class="card simulation-card">
+      <p class="section-kicker">07 / TEST INTEGRITY</p>
       <h2>Tamper simulation</h2>
       <p class="hint">
         Alters a copy of the receipts in your browser and asks the backend to verify that copy against the

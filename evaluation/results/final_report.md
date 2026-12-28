@@ -1,7 +1,7 @@
 # Final evaluation report
 
-- Generated (UTC): 2026-12-28T10:03:10+00:00
-- Commit: bd05c84
+- Generated (UTC): 2026-12-28T10:52:40+00:00
+- Commit: dddedac
 - Platform: Windows-11-10.0.26200-SP0, Python 3.12.10
 
 ## 1. Attack and false-alarm scenarios
@@ -39,17 +39,17 @@
 
 | Operation | n | Mean ms | p50 ms | p95 ms |
 |---|---|---|---|---|
-| Direct tool call (in-memory) | 300 | 0.001 | 0.0008 | 0.0023 |
-| Gateway, in-memory storage | 300 | 0.3955 | 0.3327 | 0.6952 |
-| Gateway, PostgreSQL storage | 100 | 100.6392 | 95.5377 | 128.6426 |
-| Anchor write (Besu) | 5 | 1680.8097 | 1951.216 | 1981.6641 |
-| Anchor read (Besu) | 5 | 32.4695 | 32.6513 | 46.773 |
+| Direct tool call (in-memory) | 300 | 0.0007 | 0.0007 | 0.0009 |
+| Gateway, in-memory storage | 300 | 0.3161 | 0.3092 | 0.3356 |
+| Gateway, PostgreSQL storage | 100 | 100.2236 | 93.555 | 139.1233 |
+| Anchor write (Besu) | 5 | 1676.7121 | 1964.617 | 1969.8552 |
+| Anchor read (Besu) | 5 | 24.6045 | 23.5802 | 30.9055 |
 
 | Receipts | Seal ms | Verify ms | Proof ms | Proof steps | Bytes per receipt |
 |---|---|---|---|---|---|
-| 99 | 1.0 | 14.053 | 1.889 | 7 | 810 |
-| 499 | 5.649 | 101.303 | 22.906 | 9 | 810 |
-| 999 | 9.597 | 142.389 | 18.954 | 10 | 810 |
+| 99 | 1.411 | 17.076 | 3.063 | 7 | 810 |
+| 499 | 6.006 | 83.197 | 17.767 | 9 | 810 |
+| 999 | 8.59 | 128.599 | 17.396 | 10 | 810 |
 
 ## 3. Real LLM behaviour: tool selection
 

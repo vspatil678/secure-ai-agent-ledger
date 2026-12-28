@@ -1,11 +1,11 @@
 from backend.app.core.config import settings
-from llm.factory import create_llm
+from llm.factory import create_llm, settings_for_provider
 
 ANALYSIS_AGENT_ID = "analysis-agent"
 
 
 def analysis_agent(state: dict) -> dict:
-    llm = create_llm(settings)
+    llm = create_llm(settings_for_provider(settings, state.get("llm_provider")))
 
     prompt = f"""
     You are the Analysis Agent in a secure multi-agent system.

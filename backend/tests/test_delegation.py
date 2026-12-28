@@ -41,3 +41,38 @@ def test_delegation_flow(monkeypatch):
         assert d["parent_agent_id"] == "root-agent"
         assert d["delegation_id"]
         assert all(verify_delegation(d) for d in result["delegations"])
+
+
+def test_selected_provider_reaches_all_graph_agents(monkeypatch):
+    calls = []
+    configured = root_mod.settings.model_copy(update={
+        "LLM_PROVIDER": "ollama", "GOOGLE_API_KEY": "test-key",
+    })
+    for name, module in (
+        ("research", research_mod), ("analysis", analysis_mod), ("root", root_mod),
+    ):
+        monkeypatch.setattr(module, "settings", configured)
+        monkeypatch.setattr(
+            module, "create_llm",
+            lambda selected, agent=name: calls.append((agent, selected.LLM_PROVIDER)) or FakeLLM(),
+        )
+
+    graph = create_agent_graph()
+    for provider in ("gemini", "ollama"):
+        result = graph.invoke({
+            "workflow_id": f"wf-provider-{provider}",
+            "llm_provider": provider,
+            "user_input": "test",
+            "research_output": "",
+            "analysis_output": "",
+            "response": "",
+            "execution_status": "pending",
+            "delegations": [],
+            "sub_delegations": [],
+            "tool_results": [],
+        })
+        assert result["execution_status"] == "completed"
+        assert calls[-3:] == [
+            ("research", provider), ("analysis", provider), ("root", provider),
+        ]
+    assert configured.LLM_PROVIDER == "ollama"

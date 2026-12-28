@@ -33,4 +33,11 @@ describe('LedgerApi', () => {
     expect(request.request.method).toBe('GET');
     request.flush({ valid: true });
   });
+
+  it('sends the selected provider with a task', () => {
+    api.runTask('hello', 'gemini').subscribe();
+    const request = http.expectOne(`${API_BASE}/agents/execute`);
+    expect(request.request.body).toEqual({ prompt: 'hello', llm_provider: 'gemini' });
+    request.flush({ workflow_id: 'workflow' });
+  });
 });

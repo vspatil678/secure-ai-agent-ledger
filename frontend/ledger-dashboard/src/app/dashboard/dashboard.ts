@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { forkJoin } from 'rxjs';
 
-import { LedgerApi, describeError } from '../services/ledger-api';
+import { LedgerApi, LlmProvider, describeError } from '../services/ledger-api';
 import { Batch, Finding, ProofResponse, Receipt, RevokeReason, RunResult, VerifyReport } from '../models/models';
 import { delegationRows } from '../utils/delegation-tree';
 import { explainFinding } from '../utils/finding-text';
@@ -40,6 +40,7 @@ export class Dashboard {
   private openToken = 0;
 
   protected readonly prompt = signal('Explain why blockchain is useful for AI agent audit logging.');
+  protected readonly llmProvider = signal<LlmProvider | null>(null);
   protected readonly running = signal(false);
   protected readonly lastRun = signal<RunResult | null>(null);
 
@@ -89,6 +90,13 @@ export class Dashboard {
     this.prompt.set((event.target as HTMLTextAreaElement).value);
   }
 
+  protected onLlmProvider(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value === 'ollama' || value === 'gemini' || value === '') {
+      this.llmProvider.set(value || null);
+    }
+  }
+
   protected onWorkflowInput(event: Event): void {
     this.workflowInput.set((event.target as HTMLInputElement).value);
   }
@@ -108,7 +116,7 @@ export class Dashboard {
     }
     this.running.set(true);
     this.error.set('');
-    this.api.runTask(text).subscribe({
+    this.api.runTask(text, this.llmProvider()).subscribe({
       next: (result) => {
         this.lastRun.set(result);
         this.running.set(false);
