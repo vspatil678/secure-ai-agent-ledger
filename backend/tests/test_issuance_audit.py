@@ -164,11 +164,20 @@ def test_resigned_delegation_hash_mismatch_flagged():
 
 def test_workflow_records_sub_delegation(monkeypatch):
     class FakeMessage:
-        content = '{"tool_calls":[{"action":"text.word_count","arguments":{"text":"a b c"}}]}'
+        def __init__(self, content):
+            self.content = content
 
     class FakeLLM:
         def invoke(self, prompt):
-            return FakeMessage()
+            if "Decide which tools" in prompt:
+                return FakeMessage(
+                    '{"tool_calls":[{"action":"text.word_count","arguments":{"text":"a b c"}}]}'
+                )
+            if "Decide whether to delegate" in prompt:
+                return FakeMessage(
+                    '{"delegations":[{"agent":"research-worker","actions":["text.word_count"]}]}'
+                )
+            return FakeMessage("stub output")
 
     for module in (root_mod, research_mod, analysis_mod):
         monkeypatch.setattr(module, "create_llm", lambda settings: FakeLLM())
@@ -195,8 +204,8 @@ def test_workflow_records_sub_delegation(monkeypatch):
     assert [r["event_type"] for r in receipts] == [
         "delegation_issued", "delegation_issued",
         "tool_selection", "intent", "outcome",
-        "delegation_issued",
-        "intent", "outcome",
+        "delegation_selection", "delegation_issued",
+        "tool_selection", "intent", "outcome",
     ]
     assert verify_chain(receipts) == []
     assert verify_delegation_coverage(receipts) == []

@@ -26,6 +26,7 @@ export interface Receipt {
   role?: string;
   selection_status?: string;
   proposed_count?: number;
+  target_agent?: string
 }
 
 export interface Batch {

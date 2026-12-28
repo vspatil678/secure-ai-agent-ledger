@@ -305,6 +305,10 @@ export class Dashboard {
         return `${r.username ?? '?'} locked out after repeated failed sign-ins`;
       case 'tool_selection':
         return `${r.agent_id ?? '?'} proposed ${r.proposed_count ?? 0} tool call(s) (${r.selection_status ?? '?'})`;
+      case 'delegation_selection':
+        return `${r.agent_id ?? '?'} proposed ${r.proposed_count ?? 0} delegation(s) (${r.selection_status ?? '?'})`;
+      case 'delegation_refused':
+        return `${r.issuer_id ?? '?'} was refused delegating to ${r.target_agent ?? '?'}: ${r.reason_code ?? '?'}`;
       default:
         return '';
     }

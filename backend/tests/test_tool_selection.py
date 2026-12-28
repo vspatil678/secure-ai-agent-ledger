@@ -114,10 +114,11 @@ def test_model_chosen_granted_tool_runs_through_gateway(monkeypatch):
         "executed", {"word_count": 3}, "llm",
     )
     assert types(wf) == [
-        "delegation_issued", "delegation_issued",
-        "tool_selection", "intent", "outcome",
-        "delegation_issued", "intent", "outcome",
+    "delegation_issued", "delegation_issued",
+    "tool_selection", "intent", "outcome",
+    "delegation_selection",
     ]
+
     receipts = audit_log.get_workflow(wf)
     assert verify_chain(receipts) == []
     assert verify_delegation_coverage(receipts) == []
@@ -154,7 +155,7 @@ def test_injection_the_model_obeys_is_still_blocked(monkeypatch):
 def test_unparseable_output_runs_no_model_tool(monkeypatch):
     wf, result = run_research(monkeypatch, "I will just answer directly.")
 
-    assert [t["agent_id"] for t in result["tool_results"]] == ["research-worker"]
+    assert result["tool_results"] == []
     selection = next(r for r in audit_log.get_workflow(wf) if r["event_type"] == "tool_selection")
     assert selection["selection_status"] == "unparseable"
 
@@ -167,7 +168,7 @@ def test_selection_audit_failure_blocks_model_tools(monkeypatch):
     monkeypatch.setattr(research_mod, "audit_log", BrokenLog())
     _, result = run_research(monkeypatch, calls(("text.word_count", {"text": "a"})))
 
-    assert [t["agent_id"] for t in result["tool_results"]] == ["research-worker"]
+    assert result["tool_results"] == []
 
 
 def test_agent_caps_model_calls(monkeypatch):

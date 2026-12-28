@@ -128,11 +128,18 @@ def test_tail_truncation_is_a_known_gap():
 
 def test_research_agent_calls_gateway(monkeypatch):
     class FakeMessage:
-        content = '{"tool_calls":[{"action":"text.word_count","arguments":{"text":"a b c"}}]}'
+        def __init__(self, content):
+            self.content = content
 
     class FakeLLM:
         def invoke(self, prompt):
-            return FakeMessage()
+            if "Decide whether to delegate" in prompt:
+                return FakeMessage(
+                    '{"delegations":[{"agent":"research-worker","actions":["text.word_count"]}]}'
+                )
+            return FakeMessage(
+                '{"tool_calls":[{"action":"text.word_count","arguments":{"text":"a b c"}}]}'
+            )
 
     for module in (root_mod, research_mod, analysis_mod):
         monkeypatch.setattr(module, "create_llm", lambda settings: FakeLLM())
@@ -149,11 +156,14 @@ def test_research_agent_calls_gateway(monkeypatch):
         "tool_results": [],
     })
 
-    assert result["tool_results"][0]["status"] == "executed"
+    assert [(item["agent_id"], item["status"]) for item in result["tool_results"]] == [
+        ("research-agent", "executed"), ("research-worker", "executed"),
+    ]
     receipts = audit_log.get_workflow("wf-wired")
     assert [receipt["event_type"] for receipt in receipts] == [
         "delegation_issued", "delegation_issued",
         "tool_selection", "intent", "outcome",
-        "delegation_issued", "intent", "outcome",
+        "delegation_selection", "delegation_issued",
+        "tool_selection", "intent", "outcome",
     ]
     assert verify_chain(receipts) == []
