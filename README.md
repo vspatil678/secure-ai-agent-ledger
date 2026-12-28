@@ -1,108 +1,244 @@
-# secure-ai-agent-ledger
-Secure blockchain-based audit and authorization system for AI agents
+# Secure AI Agent Ledger
 
-## Local setup (Windows / PowerShell)
+An application for running a small team of AI agents while recording and
+verifying their activity. The Angular dashboard talks to a FastAPI backend. A
+LangGraph workflow delegates research and analysis, and a controlled gateway
+checks tool requests. The backend records signed audit receipts, groups them
+into batches, and can anchor batch commitments on a local Hyperledger Besu
+development chain.
 
-**Prerequisites:** Python 3.12, Docker Desktop, and Ollama (or a Gemini API key).
-Run these commands from the repository root.
+This is a development and evaluation project, not a production security
+guarantee. Model answers may be incorrect, a disabled or unavailable anchor
+does not provide an on-chain check, and the included Besu network is a
+single-validator development network.
 
-1. **Environment:** create and activate a virtual environment, then install dependencies:
-   ```powershell
-   py -3.12 -m venv .venv
-   .\.venv\Scripts\Activate.ps1
-   pip install -r backend/requirements.txt
-   ```
-2. **Configuration:** copy `.env.example` to `.env` and fill in the values:
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-   Never commit `.env`. Select Ollama or Gemini and configure the corresponding
-   model or API key. The dashboard can select Ollama or Gemini for each task;
-   "Server default" uses `LLM_PROVIDER`. Configure `OLLAMA_MODEL` and
-   `GEMINI_MODEL` on the server, and set `GOOGLE_API_KEY` before using Gemini.
-   Cloud models receive the prompt and agent-generated content. For PostgreSQL, also set `POSTGRES_USER`,
-   `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_ADMIN_URL`,
-   `LEDGER_APP_PASSWORD`, `DATABASE_URL`, and `STORAGE_BACKEND=postgres`.
-   The template may not list all of these. `DATABASE_ADMIN_URL` must connect
-   with the PostgreSQL administrator credentials; `DATABASE_URL` must connect
-   as `ledger_app` with `LEDGER_APP_PASSWORD`. From the host, use port 5433
-   unless `POSTGRES_PORT` is changed. Set `KEY_STORE_DIR=.keys` to persist
-   signing keys.
-3. **Besu network files:** the node key is not committed. For a fresh network,
-   generate it once:
-   ```powershell
-   docker run --rm -v "${PWD}\besu:/work" hyperledger/besu:latest operator generate-blockchain-config --config-file=/work/qbftConfigFile.json --to=/work/networkFiles --private-key-file-name=key
-   Copy-Item besu\networkFiles\genesis.json besu\genesis.json
-   $k = Get-ChildItem besu\networkFiles\keys -Recurse -Filter key | Select-Object -First 1
-   Copy-Item $k.FullName besu\node.key
-   ```
-   Keep the generated node key, genesis file, and Besu volume together. Do not
-   regenerate them for an existing network: the new validator and genesis will
-   not match its stored chain.
-4. **Start services:** run `docker compose up -d` to start PostgreSQL and Besu.
-   Check `docker compose ps` and wait for PostgreSQL to be healthy.
-5. **Initialise:** run `python -m database.init_db`, then
-   `python -m blockchain.build` and `python -m blockchain.deploy`. Put the
-   printed address in `.env` as `ANCHOR_CONTRACT_ADDRESS`.
-6. **Run the API:** run
-   `python -m uvicorn backend.app.main:app --reload --port 8080`, then open
-   http://127.0.0.1:8080/docs.
-7. **Tests:** run `python -m pytest backend/tests -v`. Database and chain tests
-   are opt-in. Set `$env:RUN_DB_TESTS = "1"` and/or
-   `$env:RUN_CHAIN_TESTS = "1"` before running pytest to include them.
+## What has been built and improved
 
-**Notes**
-- `docker compose down -v` deletes the database and local chain volumes,
-  including all on-chain anchors. Use `docker compose down` to stop safely.
-- Besu uses a single-validator development chain and a public dev anchor key.
-  Use them for local development only.
+- Sign-in with viewer, operator, and admin roles, login rate limiting, and
+  authentication audit events.
+- A dashboard to run tasks, browse workflows, verify evidence, inspect receipts
+  and proofs, and simulate changes to a copy of the evidence.
+- Per-task selection of the configured server default, local Ollama, or Google
+  Gemini. The configured provider and model are recorded in the start receipt.
+- Signed delegation records, a tool allow-list, authorization checks,
+  revocation, and replay checks.
+- Signed workflow receipts, lifecycle events, batch commitments, optional Besu
+  anchors, and layered verification reports.
+- PostgreSQL-backed persistence, a local development chain, and automated
+  backend and frontend tests. The memory backend is intended for tests and
+  ephemeral use.
+- Setup and workflow improvements include PostgreSQL schema initialization,
+  authenticated API tests, lifecycle and initiator visibility, system-audit
+  sealing, and idle-workflow sweeping.
 
-# how to start server and run API's
-** double click on Docker Desktop ** - check Engine running status in left down.
-Ex: Start the server and call POST /agents/execute. Copy the workflow_id.
-1. Check that the dependencies are running
+## Algorithms and techniques
 
-cd C:\Capstone_Implementation\secure-ai-agent-ledger
+| Algorithm / technique | How the project uses it | Implementation |
+| --- | --- | --- |
+| **SHA-256** | Hashes audit records and links receipts to their predecessors. | [crypto.py](authorization/crypto.py), [receipts.py](audit/receipts.py) |
+| **Ed25519** | Signs and verifies audit receipts and agent delegations. | [identity.py](authorization/identity.py) |
+| **Merkle tree** | Groups receipt hashes into batch commitments and provides inclusion proofs. | [merkle.py](audit/merkle.py) |
+| **scrypt** | Hashes user passwords for storage and verifies login attempts. | [passwords.py](auth/passwords.py) |
+| **HS256** | Signs and verifies user authentication tokens. | [tokens.py](auth/tokens.py) |
+| **QBFT** | Provides consensus for the optional local Besu network, configured with one development validator. | [qbftConfigFile.json](besu/qbftConfigFile.json) |
+| **Keccak-256** | Derives an on-chain key from each workflow ID. | [besu_client.py](blockchain/besu_client.py) |
+
+For AI, configurable Ollama or Gemini models generate agent responses;
+[LangGraph](agents/orchestration/graph.py) coordinates their workflow.
+
+## Execution flow
+
+1. `frontend/ledger-dashboard/src/main.ts` bootstraps the dashboard.
+   `app/app.ts` shows the login or dashboard according to authentication state.
+2. `app/auth/login.ts` calls `auth.service.ts`, which posts to
+   `backend/app/api/routes/auth.py`. The backend validates the user and
+   password, records a successful login, and returns a short-lived token.
+   `auth.interceptor.ts` attaches that token to API requests.
+3. An operator selects a provider and enters a prompt in
+   `app/dashboard/dashboard.html`. `dashboard.ts` and
+   `app/services/ledger-api.ts` send it to `POST /agents/execute`.
+4. `backend/app/api/routes/agents.py` checks the role and provider, creates a
+   workflow ID, and writes a `workflow_started` receipt. The receipt contains
+   the initiator, prompt hash and length, provider, and model, not the prompt
+   itself.
+5. `agents/orchestration/graph.py` runs `root_plan`, `research_agent`,
+   `analysis_agent`, and `root_finalize` in that order. Each model call uses
+   the selected provider through `llm/factory.py`. Research can propose tools
+   and child delegations; proposals are checked before use.
+6. `gateway/secure_gateway.py` records tool intent, checks the delegation,
+   permissions, revocation and replay state, executes an allowed tool from
+   `gateway/tools.py`, and records the outcome.
+7. The API records `workflow_finished`, seals pending receipts with
+   `audit/batches.py`, attempts configured anchoring through
+   `blockchain/anchoring.py`, and returns the result and workflow ID.
+8. The dashboard loads `/audit/{workflow_id}/receipts`, `/verify`, and
+   `/batches`. `audit/verifier.py`, `audit/anchor_verify.py`, and the audit
+   route assemble the verification report. Proof and copy-based simulation
+   requests are available separately.
+
+Gemini sends the prompt and agent-generated content to Google. Use it only with
+data you are authorized to send to that provider. An Ollama endpoint is local
+only if `OLLAMA_BASE_URL` points to a local service.
+
+## Installation: Windows and PowerShell
+
+These steps use PostgreSQL so that accounts and audit data survive restarts.
+Run commands from the repository root unless a step says otherwise. Do not
+replace or reinitialise an existing shared database or chain without approval.
+
+### 1. Prerequisites
+
+- Python 3.12 and the Python launcher.
+- Node.js and npm; the dashboard Dockerfile uses Node 24.
+- Docker Desktop with its engine running for PostgreSQL and optional Besu.
+- Ollama with the configured model installed, or a Google Gemini API key.
+- Network access for dependency installation and, if selected, Gemini.
+
+### 2. Install backend dependencies
+
+```powershell
+py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-docker compose up -d
+python -m pip install -r backend\requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Only copy the example on a new setup; do not overwrite an existing `.env`.
+Keep `.env`, passwords, API keys, private keys, and generated key files private.
+
+### 3. Configure the local services
+
+Edit `.env`. The example does not include every required setting; add the
+following values, replacing each placeholder with your own:
+
+```dotenv
+POSTGRES_USER=<database-admin>
+POSTGRES_PASSWORD=<database-admin-password>
+POSTGRES_DB=<database-name>
+DATABASE_ADMIN_URL=postgresql://<database-admin>:<database-admin-password>@localhost:5433/<database-name>
+LEDGER_APP_PASSWORD=<separate-application-password>
+DATABASE_URL=postgresql://ledger_app:<application-password>@localhost:5433/<database-name>
+STORAGE_BACKEND=postgres
+AUTH_JWT_SECRET=<random-secret-at-least-32-characters>
+KEY_STORE_DIR=.keys
+KEY_PASSPHRASE=<private-key-passphrase>
+CORS_ALLOW_ORIGINS=http://localhost:4200
+ANCHOR_BACKEND=none
+```
+
+The template's default is `ANCHOR_BACKEND=besu`; change it to `none` for
+initial setup without a chain. Generate a unique token secret, for example
+with `python -c "import secrets; print(secrets.token_hex(32))"`, and save it
+privately in `.env`. URL-encode special characters in database URL credentials.
+The default published PostgreSQL port is 5433; adjust the URLs if
+`POSTGRES_PORT` is changed. Keep the same key directory and passphrase across
+restarts or older signatures may no longer be verifiable.
+
+For Ollama, set `OLLAMA_BASE_URL` and `OLLAMA_MODEL`; start Ollama and make
+sure the model is installed (`ollama list`; use `ollama pull llama3:latest`
+if that is your configured model and it is not installed). For Gemini, set `GOOGLE_API_KEY`
+and `GEMINI_MODEL` in `.env`. `LLM_PROVIDER` selects the server default; the
+dashboard can override it for one task. Restart the backend after changes.
+
+### 4. Start PostgreSQL and create an account
+
+```powershell
+docker compose up -d postgres
 docker compose ps
+python -m database.init_db
+python -m auth.create_user --username admin --role admin
+```
 
-ledger-postgres should show healthy. If you haven't run it yet, initialise the database once: python -m database.init_db
-Ollama must also be running. Check it with ollama list.
+Wait for PostgreSQL to be healthy before initialization. The initialization
+command creates or updates the `ledger_app` role and schema permissions; it
+changes the configured database. The user command creates or updates an
+account and prompts for its password twice (minimum 12 characters). It
+requires `DATABASE_ADMIN_URL`. Roles are `viewer`, `operator`, and `admin`.
 
-2. Start the server
+The memory storage backend has a separate in-memory user store; creating a
+PostgreSQL user does not populate it.
+
+### 5. Start the API
+
+```powershell
 python -m uvicorn backend.app.main:app --reload --port 8080
+```
 
-You should see Uvicorn running on http://127.0.0.1:8080. Leave this terminal open, because closing it stops the server. Open a second terminal for any other commands.
-http://127.0.0.1:8080/ - it will return not found 
-http://127.0.0.1:8080/health - should be healthy
-http://127.0.0.1:8080/docs - use this for swagger 
+Leave the terminal open. Check `http://127.0.0.1:8080/health`. With
+`DEBUG=true`, interactive API documentation is at
+`http://127.0.0.1:8080/docs`. To call a protected route there, first use
+`POST /auth/login`, then supply its bearer token through **Authorize**.
 
-3. Call the endpoint and copy the workflow_id
-Open http://127.0.0.1:8080/docs in your browser.
-Expand POST /agents/execute and click Try it out.
-Use this request body:
-{
-  "prompt": "Explain why blockchain is useful for AI agent audit logging."
-}
+### 6. Start the dashboard
 
-Click Execute. It takes a while, because each request makes 3 LLM calls.
-In the response body, copy the workflow_id value, which is a UUID.
+In another PowerShell terminal:
 
-4. Verify persistence across a restart
+```powershell
+Set-Location frontend\ledger-dashboard
+npm ci
+npm start
+```
 
-For restart persistence, configure `STORAGE_BACKEND=postgres`, `DATABASE_URL`,
-and `KEY_STORE_DIR` in `.env`. Keep the same database, key directory, and key
-passphrase across restarts. Stop the server with Ctrl+C, start it again, and
-call `GET /audit/{workflow_id}/verify` and `GET /audit/{workflow_id}/proof/3`.
-The verification should report `valid: true` and the proof `verified: true`.
-The `.keys` directory is ignored by Git; do not commit its private keys.
+Open `http://localhost:4200`, sign in, select a provider, and run a task.
+Model calls can take time. Development requests use the API origin configured
+in `src/environments/environment.development.ts`; CORS must allow the exact
+dashboard origin. See the [dashboard README](frontend/ledger-dashboard/README.md)
+for build and deployment limitations.
 
-Receipts previously stored only in memory cannot be recovered after that
-server stops. Run a new workflow to test persistence.
+### 7. Optional: enable local Besu anchoring
 
-To seal pending system authentication receipts, run `python -m audit.seal_system`
-using the same persistent storage and signing-key configuration as the server.
-In-memory storage is not shared between processes. Repeated calls without new
-receipts do nothing. This command seals batches locally; it does not anchor them
-on-chain.
+For a **new** local chain only, follow [besu/README.md](besu/README.md), then
+start Besu, build and deploy the contract:
+
+```powershell
+docker compose up -d besu
+python -m blockchain.check
+python -m blockchain.build
+python -m blockchain.deploy
+```
+
+`blockchain.build` downloads a Solidity compiler on first use. Put the
+deployed address in `.env` as `ANCHOR_CONTRACT_ADDRESS`, set
+`ANCHOR_BACKEND=besu`, and restart the API. A funded development anchor
+account and matching configured key are required. If anchoring is disabled or
+pending, the dashboard reports that state rather than a successful on-chain
+check. Do not regenerate the genesis or node key for an existing chain.
+
+`docker compose down` stops services without removing volumes. Do not use
+`docker compose down -v` unless you intend to delete the database and chain.
+
+## Tests and maintenance
+
+```powershell
+python -m pytest backend\tests -v
+Set-Location frontend\ledger-dashboard
+npm test -- --watch=false
+npm run build
+```
+
+The root `conftest.py` configures isolated in-memory defaults for ordinary
+backend tests. PostgreSQL and chain integration tests are opt-in via
+`RUN_DB_TESTS=1` and `RUN_CHAIN_TESTS=1`; they can write to the configured
+database or chain, so use dedicated test services and explicit approval.
+
+`python -m audit.seal_system` seals pending system authentication receipts;
+`python -m audit.sweep` seals and optionally anchors idle workflows. Run
+maintenance with the intended persistent database and key configuration;
+in-memory stores are not shared across processes. See
+[audit/README.md](audit/README.md).
+
+## Folder guides
+
+Each project-owned source/configuration folder has a README with its local file
+sequence. Dependency installations, caches, build outputs, generated chain
+artifacts, and secret directories are intentionally excluded.
+
+| Area | Guide |
+| --- | --- |
+| Agent graph and model calls | [agents](agents/README.md), [llm](llm/README.md) |
+| API, authentication, and authorization | [backend](backend/README.md), [auth](auth/README.md), [authorization](authorization/README.md) |
+| Tool gateway and audit | [gateway](gateway/README.md), [audit](audit/README.md) |
+| Persistence and chain | [database](database/README.md), [storage](storage/README.md), [blockchain](blockchain/README.md), [besu](besu/README.md) |
+| UI | [frontend](frontend/README.md) |
+| Evaluation and tests | [evaluation](evaluation/README.md), [backend tests](backend/tests/README.md), [root tests](tests/README.md) |
+| Other project folders | [docs](docs/README.md), [verification](verification/README.md), [editor settings](.vscode/README.md) |

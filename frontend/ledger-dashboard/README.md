@@ -1,46 +1,49 @@
 # Ledger Dashboard
 
-## Local development
+The Angular application provides login, task execution, workflow inspection,
+and verification. See the [repository installation guide](../../README.md)
+for backend, database, user, and model setup.
 
-Start the backend on `127.0.0.1:8080`, then run:
+## Run locally
+
+Start the backend on `127.0.0.1:8080`, then from this folder:
 
 ```powershell
 npm ci
 npm start
 ```
 
-Open http://localhost:4200. Angular's development server uses
-`proxy.conf.json` to forward `/agents` and `/audit` requests to the backend.
-
-Run the unit tests and production build with:
+Open `http://localhost:4200`. The development build replaces
+`src/environments/environment.ts` with
+`src/environments/environment.development.ts`, which points directly to
+`http://127.0.0.1:8080`. Configure backend `CORS_ALLOW_ORIGINS` for the
+dashboard's exact origin.
 
 ```powershell
 npm test -- --watch=false
 npm run build
 ```
 
-## Cloud hosting
+## File sequence
 
-`proxy.conf.json` is only used by the Angular development server; it is not
-included in a production build. The provided Dockerfile builds the dashboard
-and serves it with Nginx, which forwards `/agents` and `/audit` to the backend.
-The browser uses the same origin for the dashboard and API, so no CORS
-configuration is needed.
+1. `src/main.ts` bootstraps `app/app.ts` using `app/app.config.ts`.
+2. `app/auth/login.ts`, `auth.service.ts`, and `auth.interceptor.ts` handle
+   sign-in and authenticated API calls.
+3. `app/dashboard/dashboard.html`, `dashboard.ts`, and `dashboard.css` render
+   task, workflow, and verification controls.
+4. `app/services/ledger-api.ts` calls the backend using types in
+   `app/models/models.ts`; `app/utils/` derives presentation data.
 
-Build from this directory:
+See [src/README.md](src/README.md) and its child guides for details.
 
-```powershell
-docker build -t ledger-dashboard .
-```
+## Production build caveat
 
-Deploy that image to a container host and expose container port 80. Set
-`API_UPSTREAM` to the backend's privately reachable origin, for example
-`http://backend:8080`, without a trailing slash or path. The default assumes a
-service named `backend` on the same container network. The backend must be
-deployed separately and reachable from the dashboard container. The proxy
-allows 600 seconds for long-running API requests. Use a stable backend address;
-Nginx resolves its hostname at startup, so restart the dashboard container if
-that address changes.
-
-Configure HTTPS and access controls at your cloud ingress. The local
-development chain, credentials, and services are not a production deployment.
+The production `environment.ts` currently contains the placeholder
+`https://api.example.com`. `proxy.conf.json` only contains `/agents` and
+`/audit` and is not automatically configured by `npm start`; the Nginx
+template likewise proxies only those two paths. As currently configured, the
+provided production image does not route `/auth` and `/admin` through its
+same-origin proxy. Do not assume it is a complete deployment: configure the
+actual API origin, CORS or a complete same-origin proxy, HTTPS, and access
+controls before deploying. `API_UPSTREAM` configures the Nginx upstream but
+does not replace the URL embedded in the Angular build.
