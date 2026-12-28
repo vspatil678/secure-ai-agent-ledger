@@ -14,6 +14,8 @@ from pydantic import BaseModel, Field
 
 from authorization.crypto import canonical_bytes, sha256_hex
 from gateway.tools import ToolRegistry, default_registry
+from observation.checkpoints import valid_gateway_receipt
+from verification.keys import PublicKeyVerifier
 
 logger = logging.getLogger(__name__)
 MAX_EVENTS = 5000
@@ -75,6 +77,8 @@ def create_app(
     execute_token: str | None = None,
     read_token: str | None = None,
     registry: ToolRegistry | None = None,
+    checkpoint_token: str | None = None,
+    gateway_public_key: str | None = None,
 ) -> FastAPI:
     path = db_path if db_path is not None else os.getenv("OBSERVER_DB_PATH", "")
     write_secret = execute_token if execute_token is not None else os.getenv("OBSERVER_EXECUTE_TOKEN", "")
@@ -88,6 +92,17 @@ def create_app(
     ):
         raise ValueError("Observer execute and read tokens must be distinct ASCII secrets of at least 32 characters")
     key = private_key if private_key is not None else _load_key()
+    checkpoint_secret = checkpoint_token if checkpoint_token is not None else os.getenv("OBSERVER_CHECKPOINT_WRITE_TOKEN", "")
+    gateway_key = gateway_public_key if gateway_public_key is not None else os.getenv("OBSERVER_GATEWAY_PUBLIC_KEY", "")
+    if bool(checkpoint_secret) != bool(gateway_key):
+        raise ValueError("Checkpoint write token and gateway public key must be configured together")
+    if checkpoint_secret and (
+        len(checkpoint_secret) < 32 or not checkpoint_secret.isascii()
+        or hmac.compare_digest(checkpoint_secret, write_secret)
+        or hmac.compare_digest(checkpoint_secret, read_secret)
+    ):
+        raise ValueError("Checkpoint write token must be a distinct ASCII secret of at least 32 characters")
+    gateway_verifier = PublicKeyVerifier(gateway_key) if gateway_key else None
     tools = registry if registry is not None else default_registry()
     if registry is None:
         tools.register("llm.generate", _invoke_model)
@@ -102,6 +117,12 @@ def create_app(
             "started TEXT NOT NULL, finished TEXT)"
         )
         db.execute("CREATE INDEX IF NOT EXISTS observations_workflow ON observations (workflow_id)")
+        if gateway_verifier is not None:
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS checkpoints (workflow_id TEXT NOT NULL, "
+                "sequence_no INTEGER NOT NULL, event_hash TEXT NOT NULL, attestation TEXT NOT NULL, "
+                "PRIMARY KEY (workflow_id, sequence_no))"
+            )
 
     def require(secret: str, authorization: str):
         if not hmac.compare_digest(
@@ -115,11 +136,68 @@ def create_app(
     def require_read(authorization: str = Header(default="")):
         require(read_secret, authorization)
 
+    def require_checkpoint(authorization: str = Header(default="")):
+        if gateway_verifier is None:
+            raise HTTPException(status_code=503, detail="Checkpoint service is not configured")
+        require(checkpoint_secret, authorization)
+
     app = FastAPI(title="Tool Observer", docs_url=None, redoc_url=None, openapi_url=None)
 
     @app.get("/health")
     def health():
         return {"status": "ok"}
+
+    @app.post("/checkpoints", dependencies=[Depends(require_checkpoint)])
+    def checkpoint(receipt: dict):
+        if gateway_verifier is None or not valid_gateway_receipt(receipt, gateway_verifier):
+            raise HTTPException(status_code=422, detail="Invalid gateway receipt")
+        workflow_id, seq, event_hash = receipt["workflow_id"], receipt["sequence_no"], receipt["event_hash"]
+        attestation = _signed(key, {
+            "phase": "receipt_checkpoint", "workflow_id": workflow_id,
+            "sequence_no": seq, "event_hash": event_hash,
+        })
+        try:
+            with connect() as db:
+                db.execute("BEGIN IMMEDIATE")
+                row = db.execute(
+                    "SELECT event_hash, attestation FROM checkpoints WHERE workflow_id = ? AND sequence_no = ?",
+                    (workflow_id, seq),
+                ).fetchone()
+                if row is not None:
+                    if row[0] != event_hash:
+                        raise HTTPException(status_code=409, detail="Conflicting checkpoint")
+                    return json.loads(row[1])
+                last = db.execute(
+                    "SELECT MAX(sequence_no) FROM checkpoints WHERE workflow_id = ?",
+                    (workflow_id,),
+                ).fetchone()[0]
+                if seq != (last or 0) + 1:
+                    raise HTTPException(status_code=409, detail="Checkpoint sequence is incomplete")
+                db.execute(
+                    "INSERT INTO checkpoints (workflow_id, sequence_no, event_hash, attestation) VALUES (?, ?, ?, ?)",
+                    (workflow_id, seq, event_hash, json.dumps(attestation)),
+                )
+                return attestation
+        except sqlite3.Error:
+            logger.exception("Could not persist receipt checkpoint")
+            raise HTTPException(status_code=503, detail="Checkpoint storage unavailable") from None
+
+    @app.get("/workflows/{workflow_id}/checkpoints", dependencies=[Depends(require_read)])
+    def checkpoints(workflow_id: str):
+        if gateway_verifier is None:
+            raise HTTPException(status_code=503, detail="Checkpoint service is not configured")
+        try:
+            with connect() as db:
+                rows = db.execute(
+                    "SELECT attestation FROM checkpoints WHERE workflow_id = ? ORDER BY sequence_no LIMIT ?",
+                    (workflow_id, MAX_EVENTS + 1),
+                ).fetchall()
+        except sqlite3.Error:
+            logger.exception("Could not read receipt checkpoints")
+            raise HTTPException(status_code=503, detail="Checkpoint storage unavailable") from None
+        if len(rows) > MAX_EVENTS:
+            raise HTTPException(status_code=413, detail="Too many checkpoints")
+        return {"workflow_id": workflow_id, "checkpoints": [json.loads(row[0]) for row in rows]}
 
     @app.post("/execute", dependencies=[Depends(require_execute)])
     def execute(request: ToolInvocation):

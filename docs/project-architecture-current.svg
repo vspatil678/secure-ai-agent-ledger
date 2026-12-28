@@ -39,7 +39,7 @@
   <rect class="audit" x="640" y="625" width="275" height="110" rx="9"/>
   <text class="label" x="660" y="657">Independent verifier</text><text class="small" x="660" y="682">Pinned gateway + agent keys</text><text class="small" x="660" y="704">Authority, receipts, observations</text>
   <rect class="audit" x="980" y="625" width="270" height="110" rx="9"/>
-  <text class="label" x="1000" y="657">Observer evidence store</text><text class="small" x="1000" y="682">Separate signed operation log</text><text class="small" x="1000" y="704">Read by verifier</text>
+  <text class="label" x="1000" y="657">Observer evidence store</text><text class="small" x="1000" y="682">Signed operations; optional</text><text class="small" x="1000" y="704">receipt checkpoints</text>
   <path class="line" d="M995 250 V505 H178 V625"/><path class="line" d="M1245 250 V625"/>
   <path class="line" d="M300 680 H355"/><path class="line" d="M575 680 H640"/><path class="line" d="M980 680 H915"/>
   <path class="line" d="M300 720 H620 V730 H640"/>

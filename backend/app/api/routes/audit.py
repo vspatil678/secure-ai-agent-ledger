@@ -34,9 +34,12 @@ def _codes(findings: list[dict]) -> list[str]:
 
 def _independent_check(workflow_id: str, receipts: list[dict], batches: list[dict]) -> dict:
     try:
-        return VerifierClient(settings.VERIFIER_URL, settings.VERIFIER_API_TOKEN).verify(
+        result = VerifierClient(settings.VERIFIER_URL, settings.VERIFIER_API_TOKEN).verify(
             workflow_id, receipts, batches
         )
+        if settings.CHECKPOINT_URL and result["checkpoint_status"] == "not_checked":
+            raise VerifierError("Independent checkpoint verification is disabled")
+        return result
     except VerifierError:
         raise HTTPException(status_code=503, detail="Independent verification unavailable") from None
 
@@ -90,6 +93,8 @@ def _report(workflow_id: str, receipts: list[dict], ctx: dict) -> dict:
         "anchor_status": ctx["anchor_status"],
         "independent_verification": "checked" if independent is not None else "not_checked",
         "independent_authority": independent["independent_authority"] if independent is not None else "not_checked",
+        "independent_checkpoint_status": independent["checkpoint_status"] if independent is not None else "not_checked",
+        "independent_checkpoint_count": independent.get("checkpoint_count") if independent is not None else None,
         "independent_anchor_status": independent["anchor_status"] if independent is not None else "not_checked",
         "independent_anchored_batches": independent.get("anchored_batches") if independent is not None else None,
         "independent_observed_operations": independent.get("observed_operations") if independent is not None else None,
@@ -114,7 +119,11 @@ def verify_workflow(workflow_id: str):
     ctx = _load_context(workflow_id)
     if not receipts and not ctx["batches"] and not ctx["anchors"]:
         report = _report(workflow_id, receipts, ctx)
-        if not report["independent_observed_operations"] and not report["independent_anchored_batches"]:
+        if (
+            not report["independent_observed_operations"]
+            and not report["independent_anchored_batches"]
+            and not report["independent_checkpoint_count"]
+        ):
             raise HTTPException(status_code=404, detail="No receipts for this workflow")
         return report
     return _report(workflow_id, receipts, ctx)

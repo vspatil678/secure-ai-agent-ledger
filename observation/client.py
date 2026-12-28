@@ -117,3 +117,47 @@ class ObserverEvidenceClient:
             return observations
         except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
             raise ObserverError("Observer evidence is unavailable") from exc
+
+    def get_checkpoints(self, workflow_id: str) -> list[dict]:
+        try:
+            with httpx.Client(timeout=15, transport=self._transport) as client:
+                response = client.get(
+                    f"{self._url}/workflows/{quote(workflow_id, safe='')}/checkpoints",
+                    headers={"Authorization": f"Bearer {self._token}"},
+                )
+                response.raise_for_status()
+                body = response.json()
+            if body.get("workflow_id") != workflow_id or not isinstance(body.get("checkpoints"), list):
+                raise ObserverError("Checkpoint response is malformed")
+            return body["checkpoints"]
+        except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
+            raise ObserverError("Checkpoint evidence is unavailable") from exc
+
+
+class CheckpointClient:
+    def __init__(self, url: str, token: str, public_key_b64: str, transport: httpx.BaseTransport | None = None):
+        _validate_connection(url, token)
+        try:
+            self._verifier = ObservationVerifier(public_key_b64)
+        except ValueError as exc:
+            raise ObserverError("Checkpoint public key is missing or invalid") from exc
+        self._url, self._token, self._transport = url.rstrip("/"), token, transport
+
+    def record(self, receipt: dict) -> None:
+        try:
+            with httpx.Client(timeout=15, transport=self._transport) as client:
+                response = client.post(
+                    f"{self._url}/checkpoints",
+                    headers={"Authorization": f"Bearer {self._token}"},
+                    json=receipt,
+                )
+                response.raise_for_status()
+                checkpoint = response.json()
+            if (
+                not self._verifier.verify(checkpoint)
+                or checkpoint.get("phase") != "receipt_checkpoint"
+                or any(checkpoint.get(k) != receipt.get(k) for k in ("workflow_id", "sequence_no", "event_hash"))
+            ):
+                raise ObserverError("Checkpoint acknowledgement is invalid")
+        except (httpx.HTTPError, KeyError, ValueError, TypeError) as exc:
+            raise ObserverError("Checkpoint could not be confirmed") from exc

@@ -16,6 +16,9 @@ gateway's receipt store, but an operator able to alter its database or bypass
 the gateway and observer can still undermine completeness.
 The gateway allows 300 seconds for a model response and 15 seconds for other
 observed tool responses; a model that exceeds the limit has an unknown outcome.
+Optional independently stored receipt checkpoints are described in the
+[verifier guide](../verification/README.md); they require additional
+configuration and do not enforce an agent network boundary.
 
 ## Local setup
 

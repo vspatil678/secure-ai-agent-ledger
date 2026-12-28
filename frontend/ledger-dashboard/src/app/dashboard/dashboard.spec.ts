@@ -109,8 +109,18 @@ describe('Dashboard', () => {
         loadWorkflow('wf-1', [issued], undefined, {
           independent_verification: 'checked', independent_authority: status,
         });
+
         expect(fixture.nativeElement.textContent).toContain(text);
       }
+    });
+
+    it('shows partial receipt checkpoint coverage', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      loadWorkflow('wf-1', [issued], undefined, {
+        independent_verification: 'checked', independent_checkpoint_status: 'partial',
+      });
+      expect(fixture.nativeElement.textContent).toContain('Receipt checkpoint coverage is partial');
     });
 
     it('warns when an ordinary workflow has receipts but no initiator', () => {

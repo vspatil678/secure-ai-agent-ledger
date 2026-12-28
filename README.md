@@ -99,7 +99,9 @@ the handoff-provenance guarantee.
 
 See the [current architecture diagram](docs/project-architecture-current.svg)
 and [verifier guide](verification/README.md) for historical authority coverage
-and its limitations. The local services remain under the same operator.
+and its limitations. Optional receipt checkpoints detect missing witnessed
+records; they do not prevent bypassing the gateway. The local services remain
+under the same operator.
 
 ## Installation: Windows and PowerShell
 

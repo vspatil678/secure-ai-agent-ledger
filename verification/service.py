@@ -1,11 +1,7 @@
-import base64
-import binascii
 import hmac
 import json
 import os
 
-from cryptography.exceptions import InvalidSignature
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
@@ -16,27 +12,11 @@ from audit.memory import verify_memory_guard
 from audit.verification import verify_batch, verify_batch_sequence, verify_chain
 from observation.client import ObserverError, ObserverEvidenceClient
 from observation.evidence import reconcile_observations
+from observation.checkpoints import reconcile_checkpoints
 from verification.authority import AgentPublicKeys, verify_authority
+from verification.keys import PublicKeyVerifier
 
 MAX_RECORDS = 5000
-
-
-class PublicKeyVerifier:
-    def __init__(self, public_key_b64: str):
-        try:
-            raw = base64.b64decode(public_key_b64, validate=True)
-            self._key = Ed25519PublicKey.from_public_bytes(raw)
-        except (ValueError, binascii.Error) as exc:
-            raise ValueError("VERIFIER_GATEWAY_PUBLIC_KEY must be a base64 Ed25519 public key") from exc
-
-    def verify(self, agent_id: str, message: bytes, signature_b64: str) -> bool:
-        if agent_id != "gateway":
-            return False
-        try:
-            self._key.verify(base64.b64decode(signature_b64, validate=True), message)
-            return True
-        except (InvalidSignature, ValueError, TypeError, binascii.Error):
-            return False
 
 
 class EvidenceBundle(BaseModel):
@@ -50,12 +30,18 @@ def create_app(
     observer: ObserverEvidenceClient | None = None,
     anchor_client=None,
     agent_public_keys: dict[str, str] | None = None,
+    require_checkpoints: bool | None = None,
 ) -> FastAPI:
     key = public_key_b64 if public_key_b64 is not None else os.getenv("VERIFIER_GATEWAY_PUBLIC_KEY", "")
     token = api_token if api_token is not None else os.getenv("VERIFIER_API_TOKEN", "")
     if len(token) < 32 or not token.isascii():
         raise ValueError("VERIFIER_API_TOKEN must contain at least 32 ASCII characters")
     verifier = PublicKeyVerifier(key)
+    if require_checkpoints is None:
+        raw_required = os.getenv("VERIFIER_REQUIRE_CHECKPOINTS", "false").lower()
+        if raw_required not in {"true", "false"}:
+            raise ValueError("VERIFIER_REQUIRE_CHECKPOINTS must be true or false")
+        require_checkpoints = raw_required == "true"
     if agent_public_keys is None:
         raw_agent_keys = os.getenv("VERIFIER_AGENT_PUBLIC_KEYS", "")
         try:
@@ -76,6 +62,8 @@ def create_app(
                 observer = ObserverEvidenceClient(observer_url, observer_token, observer_key)
             except ObserverError as exc:
                 raise ValueError("Invalid verifier observer configuration") from exc
+    if require_checkpoints and observer is None:
+        raise ValueError("Checkpoint verification requires an observer")
     if anchor_client is None:
         rpc_url = os.getenv("VERIFIER_BESU_RPC_URL", "")
         contract = os.getenv("VERIFIER_ANCHOR_CONTRACT_ADDRESS", "")
@@ -135,6 +123,19 @@ def create_app(
             )
             observation_status = "checked"
             observed_operations = len(observations)
+        checkpoint_status = "not_checked"
+        checkpoint_count = None
+        if require_checkpoints and observer is not None:
+            try:
+                checkpoints = observer.get_checkpoints(bundle.workflow_id)
+            except ObserverError:
+                raise HTTPException(status_code=503, detail="Independent checkpoints unavailable") from None
+            findings += reconcile_checkpoints(bundle.workflow_id, receipts, checkpoints, observer.verifier)
+            checkpoint_count = len(checkpoints)
+            checkpoint_status = (
+                "partial" if any(r.get("checkpoint_version") != 1 for r in receipts)
+                else "checked" if receipts or checkpoints else "not_applicable"
+            )
         anchor_status = "not_checked"
         anchors = []
         if anchor_client is not None:
@@ -177,6 +178,8 @@ def create_app(
             "unanchored_batches": unanchored_batches(batches, anchors) if anchor_status == "checked" else [],
             "independent_tool_observation": observation_status,
             "observed_operations": observed_operations,
+            "checkpoint_status": checkpoint_status,
+            "checkpoint_count": checkpoint_count,
             "independent_authority": authority_status,
         }
 

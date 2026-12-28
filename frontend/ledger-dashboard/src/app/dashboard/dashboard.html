@@ -149,6 +149,20 @@
             <p class="hint warn">Independent delegation-authority verification was not checked.</p>
           }
         }
+        @switch (rep.independent_checkpoint_status) {
+          @case ('checked') {
+            <p class="hint">Independent verifier checked {{ rep.independent_checkpoint_count }} receipt checkpoint(s).</p>
+          }
+          @case ('partial') {
+            <p class="hint warn">Receipt checkpoint coverage is partial; older receipts were not checkpointed.</p>
+          }
+          @case ('not_applicable') {
+            <p class="hint">No receipt checkpoints apply to this workflow.</p>
+          }
+          @default {
+            <p class="hint warn">Independent receipt checkpoints were not checked.</p>
+          }
+        }
         @if (rep.independent_anchor_status === 'checked') {
           <p class="hint">Independent verifier checked {{ rep.independent_anchored_batches }} on-chain anchor(s).</p>
         } @else {

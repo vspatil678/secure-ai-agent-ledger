@@ -66,6 +66,8 @@ export interface VerifyReport {
   anchor_status: 'disabled' | 'checked' | 'unavailable';
   independent_verification?: 'checked' | 'not_checked';
   independent_authority?: 'checked' | 'partial' | 'not_checked' | 'not_applicable';
+  independent_checkpoint_status?: 'checked' | 'partial' | 'not_checked' | 'not_applicable';
+  independent_checkpoint_count?: number | null;
   independent_anchor_status?: 'checked' | 'not_checked';
   independent_anchored_batches?: number | null;
   independent_observed_operations?: number | null;

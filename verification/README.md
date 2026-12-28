@@ -21,6 +21,49 @@ Caller-supplied evidence can omit an unsealed tail that has no observer record.
 `claimed_sealed_through` comes from supplied batches, not an external
 commitment; `no_findings` alone is not proof of complete evidence.
 
+An optional checkpoint mode witnesses each signed receipt in the observer's
+separate SQLite store. The verifier compares those attestations with the
+supplied receipts, including unsealed non-tool events. Coverage is `partial`
+for older receipts and `not_checked` when the mode is disabled. A checkpoint
+does not prove an action occurred through the gateway, cover an unwitnessed
+receipt, or protect against an operator controlling both stores and keys.
+
+To enable this mode for a **new isolated setup**, configure these variables
+through protected service-specific configuration:
+
+* Observer: `OBSERVER_CHECKPOINT_WRITE_TOKEN` (a distinct random ASCII secret
+  of at least 32 characters) and `OBSERVER_GATEWAY_PUBLIC_KEY` (the pinned
+  gateway public key).
+* Backend: `CHECKPOINT_URL` (the observer URL), `CHECKPOINT_WRITE_TOKEN`
+  (the same checkpoint token), and `CHECKPOINT_PUBLIC_KEY` (the pinned
+  observer public key).
+* Verifier: `VERIFIER_REQUIRE_CHECKPOINTS=true`, along with its observer
+  read configuration.
+
+All three services must be configured together. The backend persists the
+receipt before requesting its checkpoint; if acknowledgement fails, the
+operation fails closed, but the persisted receipt may be unwitnessed.
+The checkpoint service requires consecutive sequence numbers and retries
+are idempotent. Missing or out-of-order checkpoints require a trusted
+administrator to reconcile and replay the original signed receipts in order
+before resuming the affected workflow; never replace the observer database
+or signing keys to clear the error. Stop concurrent writers first. After
+investigating the failure, review the workflow with the backend's protected
+configuration loaded, then add `--apply` to actually replay:
+
+```powershell
+.\.venv\Scripts\python.exe -m observation.replay_checkpoints --workflow <workflow-id>
+.\.venv\Scripts\python.exe -m observation.replay_checkpoints --workflow <workflow-id> --apply
+```
+
+Replay verifies the signed chain and rejects legacy or modified receipts; it
+does not recreate missing evidence. Existing uncheckpointed workflows remain
+writable but continue without checkpoints, and their coverage is partial.
+New workflows are checkpointed from their first receipt. A checkpointed
+workflow cannot be appended if the backend witness is disabled.
+Concurrent writers can receive a sequence error if checkpoint requests reach
+the observer out of order.
+
 The verifier also reports signed `memory_guard_blocked` receipts. Because
 handoff text is not stored in these receipts, the verifier cannot independently
 rerun the suspicious-instruction scan or judge the text's accuracy.

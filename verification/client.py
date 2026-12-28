@@ -35,6 +35,9 @@ class VerifierClient:
                 response.raise_for_status()
                 report = response.json()
             findings = report["findings"]
+            if "checkpoint_status" not in report:
+                report["checkpoint_status"] = "not_checked"
+                report["checkpoint_count"] = None
             if (
                 report.get("workflow_id") != workflow_id
                 or report.get("independent_tool_observation") != "checked"
@@ -42,6 +45,13 @@ class VerifierClient:
                 or report.get("independent_authority") not in {
                     "checked", "partial", "not_checked", "not_applicable",
                 }
+                or report.get("checkpoint_status") not in {
+                    "checked", "partial", "not_checked", "not_applicable",
+                }
+                or (report.get("checkpoint_count") is not None and (
+                    type(report["checkpoint_count"]) is not int or report["checkpoint_count"] < 0
+                ))
+                or (report["checkpoint_status"] != "not_checked" and report.get("checkpoint_count") is None)
                 or type(report.get("observed_operations")) is not int
                 or report["observed_operations"] < 0
                 or type(report.get("anchored_batches")) is not int
