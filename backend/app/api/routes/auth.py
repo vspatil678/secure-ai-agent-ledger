@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
-
+from audit.system import record_system_event
 from auth.deps import get_current_user
 from auth.passwords import DUMMY_HASH, verify_password
 from auth.ratelimit import LoginLimiter
@@ -49,9 +49,25 @@ def login(body: LoginRequest, request: Request, response: Response):
     password_ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
     if user is None or user.disabled or not password_ok:
         limiter.record_failure(key)
+        # Real accounts only: unknown usernames are never stored, because people
+        # sometimes type a password into the username box.
+        if user is not None and limiter.blocked_for(key):
+            try:
+                record_system_event(
+                    "login_lockout",
+                    {"username": user.username, "failed_attempts": settings.LOGIN_MAX_FAILURES},
+                )
+            except Exception:
+                pass  # best effort: the lockout itself is enforced regardless
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
     limiter.reset(key)
+    try:
+        record_system_event("login_succeeded", {"username": user.username, "role": user.role})
+    except Exception:
+        raise HTTPException(
+            status_code=503, detail="Sign-in is unavailable because the audit log is down."
+        ) from None
     token, lifetime = issue_token(user.username)
     return LoginResponse(
         access_token=token, expires_in=lifetime, username=user.username, role=user.role

@@ -28,3 +28,9 @@ def create_llm(settings) -> BaseChatModel:
     raise ValueError(
         f"Unsupported LLM provider: {settings.LLM_PROVIDER}"
     )
+
+def llm_identity(settings) -> dict:
+    """Provider and model names for the audit record. Never includes credentials."""
+    provider = settings.LLM_PROVIDER.strip().lower()
+    model = {"gemini": settings.GEMINI_MODEL, "ollama": settings.OLLAMA_MODEL}.get(provider, "")
+    return {"llm_provider": provider, "llm_model": model}

@@ -20,6 +20,10 @@ export interface Receipt {
   allowed_actions?: string[];
   expires_at_utc?: string;
   [key: string]: unknown;
+  initiated_by?: string;
+  initiator_role?: string;
+  username?: string;
+  role?: string;
 }
 
 export interface Batch {

@@ -97,3 +97,9 @@ The `.keys` directory is ignored by Git; do not commit its private keys.
 
 Receipts previously stored only in memory cannot be recovered after that
 server stops. Run a new workflow to test persistence.
+
+To seal pending system authentication receipts, run `python -m audit.seal_system`
+using the same persistent storage and signing-key configuration as the server.
+In-memory storage is not shared between processes. Repeated calls without new
+receipts do nothing. This command seals batches locally; it does not anchor them
+on-chain.

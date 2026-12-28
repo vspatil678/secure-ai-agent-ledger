@@ -9,8 +9,16 @@ from blockchain.anchor_client import get_anchor_client
 from blockchain.anchoring import fetch_anchors
 from fastapi import APIRouter, Depends, HTTPException
 from auth.deps import require_viewer
+from audit.system import SYSTEM_PREFIX
+from auth.users import User
 
-router = APIRouter(prefix="/audit", tags=["Audit"], dependencies=[Depends(require_viewer)])
+def guard_workflow(workflow_id: str, user: User = Depends(require_viewer)) -> User:
+    """Viewers can read workflow evidence. System chains (sign-ins) are admin-only."""
+    if workflow_id.startswith(SYSTEM_PREFIX) and user.role != "admin":
+        raise HTTPException(status_code=403, detail="Insufficient role")
+    return user
+
+router = APIRouter(prefix="/audit", tags=["Audit"], dependencies=[Depends(guard_workflow)])
 
 MAX_BUNDLE_RECEIPTS = 5000
 

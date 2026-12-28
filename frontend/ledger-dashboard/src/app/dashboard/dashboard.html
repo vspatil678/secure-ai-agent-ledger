@@ -79,6 +79,11 @@
         <div><dt>Anchor check</dt><dd>{{ rep.anchor_status }}</dd></div>
         <div><dt>Anchored through</dt><dd>{{ rep.anchored_through_seq ? '#' + rep.anchored_through_seq : 'none' }}</dd></div>
       </dl>
+      @if (initiator(); as who) {
+        <p class="hint">Started by <strong>{{ who }}</strong>, as recorded in the signed log.</p>
+      } @else if (rep.receipt_count > 0 && !isSystemChain()) {
+        <p class="hint warn">No initiator is recorded for this workflow.</p>
+      }
       @if (rep.unsealed_receipts > 0) {
         <p class="hint warn">{{ rep.unsealed_receipts }} receipt(s) are not sealed into a batch yet, so no commitment covers them.</p>
       }

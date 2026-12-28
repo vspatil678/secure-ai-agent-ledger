@@ -297,6 +297,12 @@ export class Dashboard {
         return `${r.status ?? '?'}${r.reason_code && r.reason_code !== 'OK' ? ` (${r.reason_code})` : ''}`;
       case 'delegation_revoked':
         return `revoked by ${r.revoked_by ?? '?'} (${r.reason ?? '?'})`;
+      case 'workflow_started':
+        return `started by ${r.initiated_by ?? '?'} (${r.initiator_role ?? '?'})`;
+      case 'login_succeeded':
+        return `${r.username ?? '?'} signed in (${r.role ?? '?'})`;
+      case 'login_lockout':
+        return `${r.username ?? '?'} locked out after repeated failed sign-ins`;
       default:
         return '';
     }
@@ -320,4 +326,9 @@ export class Dashboard {
       // Storage unavailable: the list just won't persist.
     }
   }
+
+  protected readonly initiator = computed(
+    () => this.receipts().find((r) => r.event_type === 'workflow_started')?.initiated_by ?? null,
+  );
+  protected readonly isSystemChain = computed(() => (this.activeId() ?? '').startsWith('system-'));
 }

@@ -1,33 +1,59 @@
 from uuid import uuid4
-from audit.batches import batch_store
-from fastapi import APIRouter
-from audit.receipts import audit_log
+
+from fastapi import APIRouter, Depends, HTTPException
+
 from agents.orchestration.graph import create_agent_graph
+from audit.batches import batch_store
+from audit.receipts import audit_log
+from auth.deps import require_operator
+from auth.users import User
+from authorization.crypto import sha256_hex
+from backend.app.core.config import settings
 from backend.app.models.agent import AgentRequest, AgentResponse
 from blockchain.anchor_client import get_anchor_client
 from blockchain.anchoring import anchor_workflow_safely
-from fastapi import APIRouter, Depends
-from auth.deps import require_operator
+from llm.factory import llm_identity
 
 router = APIRouter(prefix="/agents", tags=["Agents"], dependencies=[Depends(require_operator)])
 
 workflow = create_agent_graph()
 
+
 @router.post("/execute", response_model=AgentResponse)
-def execute_agent(request: AgentRequest):
+def execute_agent(request: AgentRequest, user: User = Depends(require_operator)):
+    workflow_id = str(uuid4())
+
+    # The start receipt comes first. If it can't be written, nothing runs.
+    try:
+        audit_log.append(
+            workflow_id,
+            "workflow_started",
+            {
+                "initiated_by": user.username,
+                "initiator_role": user.role,
+                "prompt_hash": sha256_hex(request.prompt.encode("utf-8")),
+                "prompt_chars": len(request.prompt),
+                **llm_identity(settings),
+            },
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=503, detail="The audit log is unavailable, so the task was not started."
+        ) from None
+
     initial_state = {
-        "workflow_id": str(uuid4()),
+        "workflow_id": workflow_id,
         "user_input": request.prompt,
         "research_output": "",
         "analysis_output": "",
         "response": "",
         "execution_status": "pending",
         "delegations": [],
-        "sub_delegations": []
+        "tool_results": [],
+        "sub_delegations": [],
     }
 
     result = workflow.invoke(initial_state)
-    workflow_id = result["workflow_id"]
     batch_store.seal(workflow_id)
     anchor_result = anchor_workflow_safely(
         get_anchor_client(), workflow_id, batch_store.get_batches(workflow_id)
@@ -45,5 +71,3 @@ def execute_agent(request: AgentRequest):
         anchor_status=anchor_result["status"],
         anchor_tx_hashes=anchor_result["tx_hashes"],
     )
-
-

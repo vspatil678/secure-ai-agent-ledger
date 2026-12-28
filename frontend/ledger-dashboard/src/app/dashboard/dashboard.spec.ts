@@ -27,9 +27,9 @@ describe('Dashboard', () => {
       agent_id: 'agent-1', issuer_id: 'root-agent', allowed_actions: ['text.word_count'],
     };
 
-    function report(workflowId: string): VerifyReport {
+    function report(workflowId: string, receiptCount = 1): VerifyReport {
       return {
-        workflow_id: workflowId, receipt_count: 1, batch_count: 1, sealed_through_seq: 1,
+        workflow_id: workflowId, receipt_count: receiptCount, batch_count: 1, sealed_through_seq: 1,
         unsealed_receipts: 0, anchor_status: 'disabled', anchored_batches: 0,
         anchored_through_seq: 0, unanchored_batches: [], valid: true, findings: [],
         layers: { L1: [], L2: [], L3: [] },
@@ -43,7 +43,7 @@ describe('Dashboard', () => {
       input.dispatchEvent(new Event('input'));
       root.querySelector('form.inline')!.dispatchEvent(new Event('submit', { cancelable: true }));
       http.expectOne(`${API_BASE}/audit/${workflowId}/receipts`).flush({ workflow_id: workflowId, receipts });
-      http.expectOne(`${API_BASE}/audit/${workflowId}/verify`).flush(report(workflowId));
+      http.expectOne(`${API_BASE}/audit/${workflowId}/verify`).flush(report(workflowId, receipts.length));
       http.expectOne(`${API_BASE}/audit/${workflowId}/batches`).flush({ workflow_id: workflowId, batches: [] });
       fixture.detectChanges();
     }
@@ -67,6 +67,38 @@ describe('Dashboard', () => {
     });
 
     afterEach(() => http.verify());
+
+    it('shows the signed workflow initiator after the verification statistics', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      loadWorkflow('wf-1', [{
+        ...issued, event_type: 'workflow_started', initiated_by: 'operator-1',
+      }]);
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.querySelector('.stats')?.nextElementSibling?.textContent)
+        .toContain('Started by operator-1, as recorded in the signed log.');
+      expect(root.textContent).not.toContain('No initiator is recorded');
+    });
+
+    it('warns when an ordinary workflow has receipts but no initiator', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      loadWorkflow('wf-1', [issued]);
+
+      expect((fixture.nativeElement as HTMLElement).querySelector('.stats')?.nextElementSibling?.textContent)
+        .toContain('No initiator is recorded for this workflow.');
+    });
+
+    it('does not warn for system chains or empty workflows', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      loadWorkflow('system-auth', [{ ...issued, event_type: 'login_succeeded' }]);
+      expect(fixture.nativeElement.textContent).not.toContain('No initiator is recorded');
+
+      loadWorkflow('wf-empty', []);
+      expect(fixture.nativeElement.textContent).not.toContain('No initiator is recorded');
+    });
 
     it('only offers task execution to operators and revocation to admins', () => {
       auth.role.set('viewer');
