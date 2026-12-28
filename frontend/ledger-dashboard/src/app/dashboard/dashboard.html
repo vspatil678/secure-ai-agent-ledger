@@ -133,6 +133,16 @@
           <p class="hint warn">This workflow started but never recorded a finish.</p>
         }
       }
+      @if (rep.independent_verification === 'checked') {
+        <p class="hint">Independent verifier checked {{ rep.independent_observed_operations }} observed operation(s).</p>
+        @if (rep.independent_anchor_status === 'checked') {
+          <p class="hint">Independent verifier checked {{ rep.independent_anchored_batches }} on-chain anchor(s).</p>
+        } @else {
+          <p class="hint warn">The independent verifier did not check the blockchain anchor.</p>
+        }
+      } @else {
+        <p class="hint warn">Independent verification was not checked.</p>
+      }
       @if (rep.unsealed_receipts > 0) {
         <p class="hint warn">{{ rep.unsealed_receipts }} receipt(s) are not sealed into a batch yet, so no commitment covers them.</p>
       }
@@ -140,7 +150,7 @@
         <p class="hint warn">Batch(es) {{ rep.unanchored_batches.join(', ') }} are sealed but not anchored on-chain yet.</p>
       }
       @if (rep.anchor_status === 'disabled') {
-        <p class="hint warn">On-chain anchoring is disabled, so the strongest check (against the chain) is not running.</p>
+        <p class="hint warn">The backend's own on-chain anchor check is disabled.</p>
       }
       @if (rep.findings.length) {
         <ul class="findings">

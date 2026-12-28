@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 from agents.tool_selection import ACTION_RE, MAX_OUTPUT_CHARS, _extract_json, content_text
 from authorization.crypto import sha256_hex
+from gateway.models import ModelGatewayError
 
 MAX_DELEGATIONS = 2
 MAX_ACTIONS = 8
@@ -87,6 +88,8 @@ def parse_delegations(raw) -> DelegationSelection:
 def select_delegations(llm, user_request: str, held_actions: list) -> DelegationSelection:
     try:
         raw = llm.invoke(build_prompt(user_request, held_actions)).content
+    except ModelGatewayError:
+        raise
     except Exception:
         return DelegationSelection("llm_error", [], 0, 0, sha256_hex(b""))
     return parse_delegations(raw)

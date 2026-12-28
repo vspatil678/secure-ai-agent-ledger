@@ -9,6 +9,8 @@ from authorization.issuance import validate_recorded_issuance
 from authorization.revocation import RevocationList, revocation_list as default_revocations
 from gateway.models import ToolRequest, ToolResult
 from gateway.tools import ToolRegistry, default_registry
+from backend.app.core.config import settings
+from observation.client import ObserverClient, ObserverError, ObserverOutcomeUnknown
 
 DEFAULT_TRUSTED_ISSUERS = {"root-agent"}
 logger = logging.getLogger(__name__)
@@ -59,6 +61,7 @@ class ToolGateway:
                 "intent",
                 {
                     "agent_id": request.agent_id,
+                    "request_id": request.request_id,
                     "delegation_id": delegation_id,
                     "delegation_chain_ids": chain_ids,
                     "delegation_chain_hashes": [
@@ -73,22 +76,25 @@ class ToolGateway:
             return ToolResult(status="error", reason_code="AUDIT_UNAVAILABLE")
 
         # 2. Authorize and run
-        result = self._authorize_and_run(request, delegation_id, intent["sequence_no"])
+        result = self._authorize_and_run(request, delegation_id, intent)
 
         # 3. Outcome receipt
         try:
+            outcome_fields = {
+                "agent_id": request.agent_id,
+                "delegation_id": delegation_id,
+                "action": request.action,
+                "intent_event_id": intent["event_id"],
+                "status": result.status,
+                "reason_code": result.reason_code,
+                "result_hash": sha256_hex(canonical_bytes(result.output)),
+            }
+            if result.observation is not None:
+                outcome_fields["observation"] = result.observation
             self._audit.append(
                 request.workflow_id,
                 "outcome",
-                {
-                    "agent_id": request.agent_id,
-                    "delegation_id": delegation_id,
-                    "action": request.action,
-                    "intent_event_id": intent["event_id"],
-                    "status": result.status,
-                    "reason_code": result.reason_code,
-                    "result_hash": sha256_hex(canonical_bytes(result.output)),
-                },
+                outcome_fields,
             )
         except Exception:
             return ToolResult(status="error", reason_code="AUDIT_OUTCOME_FAILED")
@@ -96,7 +102,7 @@ class ToolGateway:
         return result
 
     def _authorize_and_run(
-        self, request: ToolRequest, delegation_id: str, intent_sequence: int
+        self, request: ToolRequest, delegation_id: str, intent: dict
     ) -> ToolResult:
         chain = [*request.delegation_chain, request.delegation]
 
@@ -121,7 +127,7 @@ class ToolGateway:
 
         try:
             denial = validate_recorded_issuance(
-                chain, self._audit.get_workflow(request.workflow_id), intent_sequence
+                chain, self._audit.get_workflow(request.workflow_id), intent["sequence_no"]
             )
         except Exception:
             logger.exception("Delegation issuance check unavailable")
@@ -143,11 +149,18 @@ class ToolGateway:
         if tool is None:
             return self._deny("UNKNOWN_TOOL")
 
-        try:
-            output = tool(request.arguments)
-        except ValueError:
-            return ToolResult(status="error", reason_code="INVALID_ARGUMENTS")
-        except Exception:
-            return ToolResult(status="error", reason_code="TOOL_ERROR")
+        return self._execute_observed(request, intent["event_id"])
 
-        return ToolResult(status="executed", output=output)
+    def _execute_observed(self, request: ToolRequest, intent_event_id: str) -> ToolResult:
+        try:
+            client = ObserverClient(
+                settings.OBSERVER_URL, settings.OBSERVER_EXECUTE_TOKEN,
+                settings.OBSERVER_PUBLIC_KEY,
+            )
+            return client.execute(request, intent_event_id)
+        except ObserverOutcomeUnknown:
+            logger.exception("Independent tool outcome could not be confirmed")
+            return ToolResult(status="error", reason_code="OBSERVER_OUTCOME_UNKNOWN")
+        except ObserverError:
+            logger.exception("Independent tool observer unavailable or untrusted")
+            return ToolResult(status="error", reason_code="OBSERVER_UNAVAILABLE")

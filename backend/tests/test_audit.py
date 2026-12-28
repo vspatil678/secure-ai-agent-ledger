@@ -165,10 +165,13 @@ def test_research_agent_calls_gateway(monkeypatch):
         ("research-agent", "executed"), ("research-worker", "executed"),
     ]
     receipts = audit_log.get_workflow("wf-wired")
-    assert [receipt["event_type"] for receipt in receipts] == [
-        "delegation_issued", "delegation_issued",
+    assert [r["event_type"] for r in receipts if r.get("action") != "llm.generate"] == [
+        "delegation_issued", "delegation_issued", "delegation_issued",
         "tool_selection", "intent", "outcome",
         "delegation_selection", "delegation_issued",
         "tool_selection", "intent", "outcome",
     ]
+    assert len([
+        r for r in receipts if r["event_type"] == "intent" and r["action"] == "llm.generate"
+    ]) == 6
     assert verify_chain(receipts) == []

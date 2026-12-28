@@ -5,6 +5,7 @@ from audit.receipts import audit_log
 from authorization.identity import key_registry
 from backend.app.core.config import settings
 from gateway.models import ToolRequest, ToolResult
+from gateway.model import delegated_model
 from gateway.secure_gateway import ToolGateway
 from gateway.tools import TOOL_DESCRIPTIONS
 from llm.factory import create_llm, settings_for_provider
@@ -121,7 +122,8 @@ def research_agent(state: dict) -> dict:
         (d for d in state["delegations"] if d["agent_id"] == RESEARCH_AGENT_ID),
         None,
     )
-    llm = create_llm(settings_for_provider(settings, state.get("llm_provider")))
+    selected = settings_for_provider(settings, state.get("llm_provider"))
+    llm = delegated_model(state, RESEARCH_AGENT_ID, create_llm(selected), selected)
 
     tool_results: list[dict] = []
     sub_delegations: list[dict] = []

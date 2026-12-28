@@ -72,15 +72,13 @@ def deploy_contract(rpc_url: str, private_key: str) -> str:
     return receipt["contractAddress"]
 
 
-class BesuAnchorClient:
-    def __init__(self, rpc_url: str, private_key: str, contract_address: str):
+class BesuReadOnlyAnchorClient:
+    def __init__(self, rpc_url: str, contract_address: str):
         self._w3 = _connect(rpc_url)
-        self._account = Account.from_key(private_key)
         self._contract = self._w3.eth.contract(
             address=Web3.to_checksum_address(contract_address),
             abi=_load_artifact()["abi"],
         )
-        self._send_lock = threading.Lock()  # one in-flight transaction per account
 
     def anchor_count(self, workflow_id: str) -> int:
         try:
@@ -102,6 +100,13 @@ class BesuAnchorClient:
             "last_seq": int(last),
             "anchored_at": int(at),
         }
+
+
+class BesuAnchorClient(BesuReadOnlyAnchorClient):
+    def __init__(self, rpc_url: str, private_key: str, contract_address: str):
+        super().__init__(rpc_url, contract_address)
+        self._account = Account.from_key(private_key)
+        self._send_lock = threading.Lock()  # one in-flight transaction per account
 
     def anchor_batch(self, batch: dict) -> str:
         function = self._contract.functions.anchorBatch(

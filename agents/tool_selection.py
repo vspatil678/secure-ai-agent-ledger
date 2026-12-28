@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from authorization.crypto import sha256_hex
 from gateway.tools import TOOL_DESCRIPTIONS
+from gateway.models import ModelGatewayError
 
 MAX_CALLS = 3
 MAX_OUTPUT_CHARS = 20_000
@@ -102,6 +103,8 @@ def parse_selection(raw) -> Selection:
 def select_tools(llm, user_request: str, granted: list[str]) -> Selection:
     try:
         raw = llm.invoke(build_prompt(user_request, granted)).content
+    except ModelGatewayError:
+        raise
     except Exception:
         return Selection("llm_error", [], 0, 0, sha256_hex(b""))
     return parse_selection(raw)

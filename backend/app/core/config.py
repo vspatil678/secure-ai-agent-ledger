@@ -21,6 +21,13 @@ class Settings(BaseSettings):
     OLLAMA_BASE_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3:latest"
 
+    OBSERVER_URL: str = ""
+    OBSERVER_EXECUTE_TOKEN: str = ""
+    OBSERVER_PUBLIC_KEY: str = ""
+    VERIFIER_URL: str = ""
+    VERIFIER_API_TOKEN: str = ""
+    PRIVATE_SERVICE_ENV_FILE: str = ""
+
     # "memory" (default, used by tests) or "postgres"
     STORAGE_BACKEND: str = "memory"
     DATABASE_URL: str = ""          # least-privilege app role
@@ -51,4 +58,17 @@ class Settings(BaseSettings):
     )
 
 
-settings = Settings()
+def load_settings() -> Settings:
+    root_env = PROJECT_ROOT / ".env"
+    base = Settings(_env_file=root_env)
+    if not base.PRIVATE_SERVICE_ENV_FILE:
+        return base
+    private_env = Path(base.PRIVATE_SERVICE_ENV_FILE).expanduser()
+    if not private_env.is_absolute():
+        private_env = PROJECT_ROOT / private_env
+    if not private_env.is_file():
+        raise FileNotFoundError(f"Private service configuration not found: {private_env}")
+    return Settings(_env_file=(root_env, private_env))
+
+
+settings = load_settings()

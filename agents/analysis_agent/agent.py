@@ -1,11 +1,13 @@
 from backend.app.core.config import settings
 from llm.factory import create_llm, settings_for_provider
+from gateway.model import delegated_model
 
 ANALYSIS_AGENT_ID = "analysis-agent"
 
 
 def analysis_agent(state: dict) -> dict:
-    llm = create_llm(settings_for_provider(settings, state.get("llm_provider")))
+    selected = settings_for_provider(settings, state.get("llm_provider"))
+    llm = delegated_model(state, ANALYSIS_AGENT_ID, create_llm(selected), selected)
 
     prompt = f"""
     You are the Analysis Agent in a secure multi-agent system.

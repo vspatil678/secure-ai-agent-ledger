@@ -24,6 +24,8 @@ single-validator development network.
   revocation, and replay checks.
 - Signed workflow receipts, lifecycle events, batch commitments, optional Besu
   anchors, and layered verification reports.
+- A separate tool observer and public-key-only verifier that reconcile
+  independent execution evidence and can independently read Besu anchors.
 - PostgreSQL-backed persistence, a local development chain, and automated
   backend and frontend tests. The memory backend is intended for tests and
   ephemeral use.
@@ -62,19 +64,20 @@ For AI, configurable Ollama or Gemini models generate agent responses;
    the initiator, prompt hash and length, provider, and model, not the prompt
    itself.
 5. `agents/orchestration/graph.py` runs `root_plan`, `research_agent`,
-   `analysis_agent`, and `root_finalize` in that order. Each model call uses
-   the selected provider through `llm/factory.py`. Research can propose tools
+   `analysis_agent`, and `root_finalize` in that order. Model calls use the
+   selected provider through the gateway and observer. Research can propose tools
    and child delegations; proposals are checked before use.
 6. `gateway/secure_gateway.py` records tool intent, checks the delegation,
-   permissions, revocation and replay state, executes an allowed tool from
-   `gateway/tools.py`, and records the outcome.
+   permissions, revocation and replay state, sends allowed requests to
+   `observation/service.py`, and records the signed observed outcome.
 7. The API records `workflow_finished`, seals pending receipts with
    `audit/batches.py`, attempts configured anchoring through
    `blockchain/anchoring.py`, and returns the result and workflow ID.
 8. The dashboard loads `/audit/{workflow_id}/receipts`, `/verify`, and
    `/batches`. `audit/verifier.py`, `audit/anchor_verify.py`, and the audit
-   route assemble the verification report. Proof and copy-based simulation
-   requests are available separately.
+   route combine local checks with the separately running verifier's checks
+   of observer records and, when configured, independently read anchors.
+   Proof and copy-based simulation requests are available separately.
 
 Gemini sends the prompt and agent-generated content to Google. Use it only with
 data you are authorized to send to that provider. An Ollama endpoint is local
@@ -159,6 +162,12 @@ The memory storage backend has a separate in-memory user store; creating a
 PostgreSQL user does not populate it.
 
 ### 5. Start the API
+
+First configure and start the separate observer and verifier using the
+[observer setup guide](observation/README.md). Without them, model/tool
+execution and independent dashboard verification fail closed. For an existing
+deployment, retain its existing gateway and observer keys and databases.
+Then, in a terminal with the required environment variables:
 
 ```powershell
 python -m uvicorn backend.app.main:app --reload --port 8080

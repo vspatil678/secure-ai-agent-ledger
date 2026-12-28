@@ -6,6 +6,7 @@ from llm.factory import create_llm, settings_for_provider
 from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
 from authorization.issuance import record_issuance
+from gateway.model import delegated_model
 
 ROOT_AGENT_ID = "root-agent"
 key_registry.register(ROOT_AGENT_ID)
@@ -27,9 +28,16 @@ def root_plan(state: dict) -> dict:
         task="Analyze the research notes",
         allowed_actions=["llm.generate", "text.word_count"],
     )
+    root = DelegationRecord(
+        workflow_id=workflow_id,
+        parent_agent_id=ROOT_AGENT_ID,
+        agent_id=ROOT_AGENT_ID,
+        task="Produce the final answer",
+        allowed_actions=["llm.generate"],
+    )
 
     signed = [
-        sign_delegation(r.model_dump(), ROOT_AGENT_ID) for r in (research, analysis)
+        sign_delegation(r.model_dump(), ROOT_AGENT_ID) for r in (research, analysis, root)
     ]
     for delegation in signed:
         record_issuance(delegation)
@@ -38,7 +46,8 @@ def root_plan(state: dict) -> dict:
 
 
 def root_finalize(state: dict) -> dict:
-    llm = create_llm(settings_for_provider(settings, state.get("llm_provider")))
+    selected = settings_for_provider(settings, state.get("llm_provider"))
+    llm = delegated_model(state, ROOT_AGENT_ID, create_llm(selected), selected)
 
     prompt = f"""
     You are the Root AI Agent. Write a clear, accurate final answer

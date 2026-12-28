@@ -53,7 +53,10 @@ def run_research(monkeypatch, tool_output, delegation_output, user_input="test")
 
 
 def types(wf):
-    return [r["event_type"] for r in audit_log.get_workflow(wf)]
+    return [
+        r["event_type"] for r in audit_log.get_workflow(wf)
+        if r.get("action") != "llm.generate"
+    ]
 
 
 def of_type(wf, event_type):
@@ -148,7 +151,7 @@ def test_narrower_delegation_runs_through_the_chain(monkeypatch):
         ("research-agent", "executed"), ("research-worker", "executed"),
     ]
     assert types(wf) == [
-        "delegation_issued", "delegation_issued",
+        "delegation_issued", "delegation_issued", "delegation_issued",
         "tool_selection", "intent", "outcome",
         "delegation_selection", "delegation_issued",
         "tool_selection", "intent", "outcome",
@@ -171,7 +174,7 @@ def test_escalation_is_refused_and_logged(monkeypatch):
         ("delegate", "denied", "PRIVILEGE_ESCALATION")
     ]
     assert types(wf) == [
-        "delegation_issued", "delegation_issued",
+        "delegation_issued", "delegation_issued", "delegation_issued",
         "tool_selection", "delegation_selection", "delegation_refused",
     ]
     assert clean(wf)
@@ -210,7 +213,7 @@ def test_unrecorded_selection_creates_no_delegation(monkeypatch):
         monkeypatch, NO_TOOLS, delegations(("research-worker", ["text.word_count"]))
     )
     assert result["sub_delegations"] == []
-    assert types(wf) == ["delegation_issued", "delegation_issued"]
+    assert types(wf) == ["delegation_issued", "delegation_issued", "delegation_issued"]
 
 
 def test_issuance_recording_failure_is_refused(monkeypatch):
@@ -233,7 +236,7 @@ def test_worker_without_tools_gets_no_tool_selection(monkeypatch):
     )
     assert len(result["sub_delegations"]) == 1
     assert types(wf) == [
-        "delegation_issued", "delegation_issued",
+        "delegation_issued", "delegation_issued", "delegation_issued",
         "tool_selection", "intent", "outcome",
         "delegation_selection", "delegation_issued",
     ]

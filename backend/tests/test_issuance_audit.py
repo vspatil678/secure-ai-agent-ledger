@@ -300,8 +300,8 @@ def test_workflow_records_sub_delegation(monkeypatch):
     assert [t["status"] for t in result["tool_results"]] == ["executed", "executed"]
 
     receipts = audit_log.get_workflow("wf-sub")
-    assert [r["event_type"] for r in receipts] == [
-        "delegation_issued", "delegation_issued",
+    assert [r["event_type"] for r in receipts if r.get("action") != "llm.generate"] == [
+        "delegation_issued", "delegation_issued", "delegation_issued",
         "tool_selection", "intent", "outcome",
         "delegation_selection", "delegation_issued",
         "tool_selection", "intent", "outcome",

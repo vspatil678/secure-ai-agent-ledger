@@ -40,7 +40,10 @@ def run_research(monkeypatch, selection_output, user_input="test"):
 
 
 def types(wf):
-    return [r["event_type"] for r in audit_log.get_workflow(wf)]
+    return [
+        r["event_type"] for r in audit_log.get_workflow(wf)
+        if r.get("action") != "llm.generate"
+    ]
 
 
 # ---------------------------------------------------------------- parser
@@ -114,7 +117,7 @@ def test_model_chosen_granted_tool_runs_through_gateway(monkeypatch):
         "executed", {"word_count": 3}, "llm",
     )
     assert types(wf) == [
-    "delegation_issued", "delegation_issued",
+    "delegation_issued", "delegation_issued", "delegation_issued",
     "tool_selection", "intent", "outcome",
     "delegation_selection",
     ]
@@ -132,7 +135,9 @@ def test_ungranted_tool_is_denied_and_logged(monkeypatch):
         "denied", "ACTION_NOT_ALLOWED", {},
     )
     receipts = audit_log.get_workflow(wf)
-    outcome = next(r for r in receipts if r["event_type"] == "outcome")
+    outcome = next(
+        r for r in receipts if r["event_type"] == "outcome" and r["action"] == "text.char_count"
+    )
     assert outcome["reason_code"] == "ACTION_NOT_ALLOWED"
     assert verify_chain(receipts) == []
     assert verify_delegation_coverage(receipts) == []

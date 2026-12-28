@@ -38,6 +38,7 @@ describe('Dashboard', () => {
 
     function loadWorkflow(
       workflowId: string, receipts: Receipt[], lifecycle?: VerifyReport['lifecycle'],
+      extra: Partial<VerifyReport> = {},
     ): void {
       const root = fixture.nativeElement as HTMLElement;
       const input = root.querySelector<HTMLInputElement>('input[aria-label="Workflow ID"]')!;
@@ -46,7 +47,7 @@ describe('Dashboard', () => {
       root.querySelector('form.inline')!.dispatchEvent(new Event('submit', { cancelable: true }));
       http.expectOne(`${API_BASE}/audit/${workflowId}/receipts`).flush({ workflow_id: workflowId, receipts });
       http.expectOne(`${API_BASE}/audit/${workflowId}/verify`).flush({
-        ...report(workflowId, receipts.length), lifecycle,
+        ...report(workflowId, receipts.length), lifecycle, ...extra,
       });
       http.expectOne(`${API_BASE}/audit/${workflowId}/batches`).flush({ workflow_id: workflowId, batches: [] });
       fixture.detectChanges();
@@ -83,6 +84,17 @@ describe('Dashboard', () => {
       expect(root.querySelector('.stats')?.nextElementSibling?.textContent)
         .toContain('Started by operator-1, as recorded in the signed log.');
       expect(root.textContent).not.toContain('No initiator is recorded');
+    });
+
+    it('shows independent observation and warns when the chain was not checked', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      loadWorkflow('wf-1', [issued], undefined, {
+        independent_verification: 'checked', independent_observed_operations: 2,
+        independent_anchor_status: 'not_checked',
+      });
+      expect(fixture.nativeElement.textContent).toContain('Independent verifier checked 2 observed operation(s).');
+      expect(fixture.nativeElement.textContent).toContain('The independent verifier did not check the blockchain anchor.');
     });
 
     it('warns when an ordinary workflow has receipts but no initiator', () => {

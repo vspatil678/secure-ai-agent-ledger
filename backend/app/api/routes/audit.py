@@ -1,4 +1,3 @@
-from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 from audit.lifecycle import lifecycle_summary
 from audit.anchor_verify import unanchored_batches, verify_anchors
@@ -11,6 +10,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from auth.deps import require_viewer
 from audit.system import SYSTEM_PREFIX
 from auth.users import User
+from backend.app.core.config import settings
+from verification.client import VerifierClient, VerifierError
 
 def guard_workflow(workflow_id: str, user: User = Depends(require_viewer)) -> User:
     """Viewers can read workflow evidence. System chains (sign-ins) are admin-only."""
@@ -29,6 +30,15 @@ class BundleRequest(BaseModel):
 
 def _codes(findings: list[dict]) -> list[str]:
     return sorted({f["code"] for f in findings})
+
+
+def _independent_check(workflow_id: str, receipts: list[dict], batches: list[dict]) -> dict:
+    try:
+        return VerifierClient(settings.VERIFIER_URL, settings.VERIFIER_API_TOKEN).verify(
+            workflow_id, receipts, batches
+        )
+    except VerifierError:
+        raise HTTPException(status_code=503, detail="Independent verification unavailable") from None
 
 
 def _load_context(workflow_id: str) -> dict:
@@ -61,7 +71,10 @@ def _report(workflow_id: str, receipts: list[dict], ctx: dict) -> dict:
     l3 = list(l2)
     if ctx["anchor_status"] == "checked":
         l3 += verify_anchors(receipts, batches, anchors)
+    independent = _independent_check(workflow_id, receipts, batches)
     findings = ctx["anchor_findings"] + l3
+    if independent is not None:
+        findings += [f for f in independent["findings"] if f not in findings]
 
     sealed_through = batches[-1]["last_seq"] if batches else 0
     return {
@@ -75,6 +88,10 @@ def _report(workflow_id: str, receipts: list[dict], ctx: dict) -> dict:
             if isinstance(r.get("sequence_no"), int) and r["sequence_no"] > sealed_through
         ),
         "anchor_status": ctx["anchor_status"],
+        "independent_verification": "checked" if independent is not None else "not_checked",
+        "independent_anchor_status": independent["anchor_status"] if independent is not None else "not_checked",
+        "independent_anchored_batches": independent.get("anchored_batches") if independent is not None else None,
+        "independent_observed_operations": independent.get("observed_operations") if independent is not None else None,
         "anchored_batches": len(anchors),
         "anchored_through_seq": anchors[-1]["last_seq"] if anchors else 0,
         "unanchored_batches": unanchored_batches(batches, anchors),
@@ -95,7 +112,10 @@ def verify_workflow(workflow_id: str):
     receipts = audit_log.get_workflow(workflow_id)
     ctx = _load_context(workflow_id)
     if not receipts and not ctx["batches"] and not ctx["anchors"]:
-        raise HTTPException(status_code=404, detail="No receipts for this workflow")
+        report = _report(workflow_id, receipts, ctx)
+        if not report["independent_observed_operations"] and not report["independent_anchored_batches"]:
+            raise HTTPException(status_code=404, detail="No receipts for this workflow")
+        return report
     return _report(workflow_id, receipts, ctx)
 
 

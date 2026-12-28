@@ -1,5 +1,5 @@
 from audit.merkle import leaf_hash, merkle_root
-from audit.receipts import compute_event_hash
+from audit.verification import compute_event_hash
 
 _COMPARED = ("merkle_root", "last_event_hash", "first_seq", "last_seq")
 

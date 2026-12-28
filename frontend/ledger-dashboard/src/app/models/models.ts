@@ -64,6 +64,10 @@ export interface VerifyReport {
   sealed_through_seq: number;
   unsealed_receipts: number;
   anchor_status: 'disabled' | 'checked' | 'unavailable';
+  independent_verification?: 'checked' | 'not_checked';
+  independent_anchor_status?: 'checked' | 'not_checked';
+  independent_anchored_batches?: number | null;
+  independent_observed_operations?: number | null;
   anchored_batches: number;
   anchored_through_seq: number;
   unanchored_batches: number[];

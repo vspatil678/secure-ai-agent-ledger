@@ -31,10 +31,11 @@ def test_delegation_flow(monkeypatch):
     })
 
     assert result["execution_status"] == "completed"
-    assert len(result["delegations"]) == 2
+    assert len(result["delegations"]) == 3
     assert {d["agent_id"] for d in result["delegations"]} == {
         "research-agent",
         "analysis-agent",
+        "root-agent",
     }
     for d in result["delegations"]:
         assert d["workflow_id"] == "wf-1"
