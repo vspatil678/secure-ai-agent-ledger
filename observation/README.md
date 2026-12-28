@@ -56,7 +56,7 @@ $env:VERIFIER_OBSERVER_READ_TOKEN = $env:OBSERVER_READ_TOKEN
 $env:VERIFIER_OBSERVER_PUBLIC_KEY = $env:OBSERVER_PUBLIC_KEY
 ```
 
-Set `VERIFIER_GATEWAY_PUBLIC_KEY` as explained in the
+Set `VERIFIER_GATEWAY_PUBLIC_KEY` and `VERIFIER_AGENT_PUBLIC_KEYS` as explained in the
 [verifier guide](../verification/README.md). Start the observer, verifier, and
 API in separate terminals inheriting the required environment variables:
 For local development, opening them with `Start-Process powershell.exe` from

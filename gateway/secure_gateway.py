@@ -149,6 +149,16 @@ class ToolGateway:
         if tool is None:
             return self._deny("UNKNOWN_TOOL")
 
+        try:
+            self._audit.append(request.workflow_id, "authorization_granted", {
+                "intent_event_id": intent["event_id"],
+                "agent_id": request.agent_id,
+                "action": request.action,
+            })
+        except Exception:
+            logger.exception("Could not record authorization decision")
+            return ToolResult(status="error", reason_code="AUDIT_UNAVAILABLE")
+
         return self._execute_observed(request, intent["event_id"])
 
     def _execute_observed(self, request: ToolRequest, intent_event_id: str) -> ToolResult:

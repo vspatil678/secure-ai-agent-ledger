@@ -112,3 +112,24 @@ def test_denied_request_never_runs_tool():
 
     assert result.status == "denied"
     assert calls == []
+
+
+def test_failed_authorization_receipt_prevents_observer_execution(monkeypatch):
+    from audit.receipts import AuditLog
+
+    class FailingDecisionLog(AuditLog):
+        def append(self, workflow_id, event_type, fields):
+            if event_type == "authorization_granted":
+                raise RuntimeError("decision store unavailable")
+            return super().append(workflow_id, event_type, fields)
+
+    log = FailingDecisionLog()
+    delegation = make_delegation()
+    record_issuance(delegation, log)
+    gateway = ToolGateway(audit_log=log)
+    calls = []
+    monkeypatch.setattr(gateway, "_execute_observed", lambda *args: calls.append(args))
+    result = gateway.execute(make_request(delegation))
+    assert result.status == "error"
+    assert result.reason_code == "AUDIT_UNAVAILABLE"
+    assert calls == []

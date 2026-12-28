@@ -55,9 +55,12 @@ def test_intent_and_outcome_recorded():
     receipts = log.get_workflow("wf-a")
 
     assert result.status == "executed"
-    assert [r["event_type"] for r in receipts] == ["delegation_issued", "intent", "outcome"]
-    assert [r["sequence_no"] for r in receipts] == [1, 2, 3]
+    assert [r["event_type"] for r in receipts] == [
+        "delegation_issued", "intent", "authorization_granted", "outcome",
+    ]
+    assert [r["sequence_no"] for r in receipts] == [1, 2, 3, 4]
     assert receipts[2]["intent_event_id"] == receipts[1]["event_id"]
+    assert receipts[3]["intent_event_id"] == receipts[1]["event_id"]
     assert verify_chain(receipts) == []
 
 
@@ -92,7 +95,8 @@ def test_modified_receipt_with_recomputed_hash_fails_signature():
 
 def test_deleted_receipt_detected():
     _, receipts = run_requests(3)
-    del receipts[5]  # outcome of the second request
+    outcomes = [i for i, receipt in enumerate(receipts) if receipt["event_type"] == "outcome"]
+    del receipts[outcomes[1]]
     found = codes(verify_chain(receipts))
     assert {"SEQUENCE_GAP", "CHAIN_BROKEN", "INTENT_WITHOUT_OUTCOME"} <= found
 
@@ -128,7 +132,7 @@ def test_tail_truncation_is_a_known_gap():
     # Closing this gap needs an external commitment of the chain head,
     # which is the job of the blockchain anchoring milestone.
     _, receipts = run_requests(2)
-    assert verify_chain(receipts[:3]) == []
+    assert verify_chain(receipts[:4]) == []
 
 
 def test_research_agent_calls_gateway(monkeypatch):
@@ -167,9 +171,9 @@ def test_research_agent_calls_gateway(monkeypatch):
     receipts = audit_log.get_workflow("wf-wired")
     assert [r["event_type"] for r in receipts if r.get("action") != "llm.generate"] == [
         "delegation_issued", "delegation_issued", "delegation_issued",
-        "tool_selection", "intent", "outcome",
+        "tool_selection", "intent", "authorization_granted", "outcome",
         "delegation_selection", "delegation_issued",
-        "tool_selection", "intent", "outcome",
+        "tool_selection", "intent", "authorization_granted", "outcome",
         "memory_handoff", "memory_handoff",
     ]
     assert len([

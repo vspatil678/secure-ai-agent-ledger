@@ -12,7 +12,7 @@ key_registry.register("root-agent")
 
 
 def make_workflow(requests=2):
-    """5 receipts: 1 issuance, then intent and outcome per request. Sealed."""
+    """7 receipts: 1 issuance, then intent, decision and outcome per request. Sealed."""
     wf = f"wf-dash-{uuid4()}"
     delegation = sign_delegation(
         DelegationRecord(
@@ -51,7 +51,7 @@ def post_bundle(client, wf, receipts):
 def test_receipts_endpoint(authenticated_client):
     client = authenticated_client
     wf = make_workflow()
-    assert [r["sequence_no"] for r in fetch_receipts(client, wf)] == [1, 2, 3, 4, 5]
+    assert [r["sequence_no"] for r in fetch_receipts(client, wf)] == list(range(1, 8))
 
 
 def test_unknown_workflow(authenticated_client):
@@ -92,7 +92,7 @@ def test_bundle_edit_detected_at_every_layer(authenticated_client):
 def test_bundle_tail_deletion_missed_by_l1_caught_by_batches(authenticated_client):
     client = authenticated_client
     wf = make_workflow()
-    body = post_bundle(client, wf, fetch_receipts(client, wf)[:3]).json()  # newest request removed
+    body = post_bundle(client, wf, fetch_receipts(client, wf)[:4]).json()  # newest request removed
     assert body["layers"]["L1"] == []
     assert "SEALED_RECEIPTS_MISSING" in body["layers"]["L2"]
 

@@ -59,6 +59,8 @@ def record_issuance(delegation: dict, audit: AuditLog | None = None) -> dict:
                 "allowed_actions": list(delegation.get("allowed_actions", [])),
                 "expires_at_utc": delegation.get("expires_at_utc", ""),
                 "delegation_hash": record_hash(delegation),
+                "delegation": delegation,
+                "delegation_evidence_version": 1,
             },
         )
     except Exception as exc:

@@ -15,6 +15,7 @@ os.environ["PRIVATE_SERVICE_ENV_FILE"] = ""
 os.environ["VERIFIER_OBSERVER_URL"] = ""
 os.environ["VERIFIER_OBSERVER_READ_TOKEN"] = ""
 os.environ["VERIFIER_OBSERVER_PUBLIC_KEY"] = ""
+os.environ["VERIFIER_AGENT_PUBLIC_KEYS"] = ""
 os.environ["VERIFIER_BESU_RPC_URL"] = ""
 os.environ["VERIFIER_ANCHOR_CONTRACT_ADDRESS"] = ""
 

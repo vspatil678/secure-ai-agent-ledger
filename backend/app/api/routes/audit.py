@@ -89,6 +89,7 @@ def _report(workflow_id: str, receipts: list[dict], ctx: dict) -> dict:
         ),
         "anchor_status": ctx["anchor_status"],
         "independent_verification": "checked" if independent is not None else "not_checked",
+        "independent_authority": independent["independent_authority"] if independent is not None else "not_checked",
         "independent_anchor_status": independent["anchor_status"] if independent is not None else "not_checked",
         "independent_anchored_batches": independent.get("anchored_batches") if independent is not None else None,
         "independent_observed_operations": independent.get("observed_operations") if independent is not None else None,

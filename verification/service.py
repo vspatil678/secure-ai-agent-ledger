@@ -1,6 +1,7 @@
 import base64
 import binascii
 import hmac
+import json
 import os
 
 from cryptography.exceptions import InvalidSignature
@@ -15,6 +16,7 @@ from audit.memory import verify_memory_guard
 from audit.verification import verify_batch, verify_batch_sequence, verify_chain
 from observation.client import ObserverError, ObserverEvidenceClient
 from observation.evidence import reconcile_observations
+from verification.authority import AgentPublicKeys, verify_authority
 
 MAX_RECORDS = 5000
 
@@ -47,12 +49,24 @@ def create_app(
     public_key_b64: str | None = None, api_token: str | None = None,
     observer: ObserverEvidenceClient | None = None,
     anchor_client=None,
+    agent_public_keys: dict[str, str] | None = None,
 ) -> FastAPI:
     key = public_key_b64 if public_key_b64 is not None else os.getenv("VERIFIER_GATEWAY_PUBLIC_KEY", "")
     token = api_token if api_token is not None else os.getenv("VERIFIER_API_TOKEN", "")
     if len(token) < 32 or not token.isascii():
         raise ValueError("VERIFIER_API_TOKEN must contain at least 32 ASCII characters")
     verifier = PublicKeyVerifier(key)
+    if agent_public_keys is None:
+        raw_agent_keys = os.getenv("VERIFIER_AGENT_PUBLIC_KEYS", "")
+        try:
+            agent_public_keys = json.loads(raw_agent_keys) if raw_agent_keys else {}
+        except json.JSONDecodeError as exc:
+            raise ValueError("VERIFIER_AGENT_PUBLIC_KEYS must be a JSON object") from exc
+    if not isinstance(agent_public_keys, dict):
+        raise ValueError("VERIFIER_AGENT_PUBLIC_KEYS must be a JSON object")
+    agent_keys = AgentPublicKeys(agent_public_keys)
+    if agent_keys and not agent_keys.contains("root-agent"):
+        raise ValueError("The root-agent public key must be pinned for authority verification")
     if observer is None:
         observer_url = os.getenv("VERIFIER_OBSERVER_URL", "")
         observer_token = os.getenv("VERIFIER_OBSERVER_READ_TOKEN", "")
@@ -100,6 +114,10 @@ def create_app(
             findings += verify_delegation_coverage(receipts)
             findings += verify_lifecycle(receipts)
             findings += verify_memory_guard(receipts)
+            authority_status, authority_findings = verify_authority(
+                bundle.workflow_id, receipts, agent_keys, {"root-agent"}
+            )
+            findings += authority_findings
             findings += verify_batch_sequence(batches)
             for batch in batches:
                 findings += verify_batch(batch, receipts, verifier)
@@ -159,6 +177,7 @@ def create_app(
             "unanchored_batches": unanchored_batches(batches, anchors) if anchor_status == "checked" else [],
             "independent_tool_observation": observation_status,
             "observed_operations": observed_operations,
+            "independent_authority": authority_status,
         }
 
     return app

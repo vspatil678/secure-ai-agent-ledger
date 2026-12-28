@@ -118,7 +118,7 @@ def test_model_chosen_granted_tool_runs_through_gateway(monkeypatch):
     )
     assert types(wf) == [
     "delegation_issued", "delegation_issued", "delegation_issued",
-    "tool_selection", "intent", "outcome",
+    "tool_selection", "intent", "authorization_granted", "outcome",
     "delegation_selection", "memory_handoff",
     ]
 

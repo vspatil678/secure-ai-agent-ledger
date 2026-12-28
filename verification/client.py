@@ -39,6 +39,9 @@ class VerifierClient:
                 report.get("workflow_id") != workflow_id
                 or report.get("independent_tool_observation") != "checked"
                 or report.get("anchor_status") not in {"checked", "not_checked"}
+                or report.get("independent_authority") not in {
+                    "checked", "partial", "not_checked", "not_applicable",
+                }
                 or type(report.get("observed_operations")) is not int
                 or report["observed_operations"] < 0
                 or type(report.get("anchored_batches")) is not int

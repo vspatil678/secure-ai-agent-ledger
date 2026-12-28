@@ -74,7 +74,8 @@ For AI, configurable Ollama or Gemini models generate agent responses;
    analysis handoffs are checked against signed model-outcome hashes and
    scanned for selected suspicious instruction patterns before consumption.
 6. `gateway/secure_gateway.py` records tool intent, checks the delegation,
-   permissions, revocation and replay state, sends allowed requests to
+   permissions, revocation and replay state, records the authorization
+   decision, sends allowed requests to
    `observation/service.py`, and records the signed observed outcome.
 7. The API records `workflow_finished`, seals pending receipts with
    `audit/batches.py`, attempts configured anchoring through
@@ -82,7 +83,8 @@ For AI, configurable Ollama or Gemini models generate agent responses;
 8. The dashboard loads `/audit/{workflow_id}/receipts`, `/verify`, and
    `/batches`. `audit/verifier.py`, `audit/anchor_verify.py`, and the audit
    route combine local checks with the separately running verifier's checks
-   of observer records and, when configured, independently read anchors.
+   of observer records, recorded delegation authority when agent keys are
+   pinned, and, when configured, independently read anchors.
    Proof and copy-based simulation requests are available separately.
 
 Gemini sends the prompt and agent-generated content to Google. Use it only with
@@ -94,6 +96,10 @@ persistent memory database, the user prompt, or the final answer. It can miss
 semantic or disguised poisoning and can block benign discussion of attacks.
 Hashes are not encryption. A compromised gateway, signer, or observer is outside
 the handoff-provenance guarantee.
+
+See the [current architecture diagram](docs/project-architecture-current.svg)
+and [verifier guide](verification/README.md) for historical authority coverage
+and its limitations. The local services remain under the same operator.
 
 ## Installation: Windows and PowerShell
 

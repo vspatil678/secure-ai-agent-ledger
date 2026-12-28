@@ -214,11 +214,11 @@ def _m_delete_middle(world, env):
 
 
 def _m_tail_keep_batch(world, env):
-    world.receipts = world.receipts[:4]
+    world.receipts = world.receipts[:5]
 
 
 def _m_tail_drop_batch(world, env):
-    world.receipts = world.receipts[:4]
+    world.receipts = world.receipts[:5]
     world.batches = []
 
 
@@ -258,9 +258,9 @@ def _resigned_delegation(env):
 def _unsealed_tail_deleted():
     env = Env()
     parent, _, _ = standard_workflow(env)
-    env.call([parent])  # receipts 7-8, written after the last seal and anchor
+    env.call([parent])  # three receipts written after the last seal and anchor
     world = env.snapshot()
-    world.receipts = world.receipts[:6]
+    world.receipts = world.receipts[:-3]
     return _layer_outcome(world)
 
 # ------------------------------------------------------------- lifecycle

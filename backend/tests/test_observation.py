@@ -255,7 +255,9 @@ def test_model_call_is_executed_by_observer_with_hash_only_evidence(observer, mo
     assert model.invoke("private-model-prompt").content == "private-model-response"
     assert calls == ["private-model-prompt"]
     receipts = audit_log.get_workflow(workflow_id)
-    assert [r["event_type"] for r in receipts] == ["delegation_issued", "intent", "outcome"]
+    assert [r["event_type"] for r in receipts] == [
+        "delegation_issued", "intent", "authorization_granted", "outcome",
+    ]
     assert receipts[1]["action"] == "llm.generate"
     evidence = server.get(
         f"/workflows/{workflow_id}/evidence",

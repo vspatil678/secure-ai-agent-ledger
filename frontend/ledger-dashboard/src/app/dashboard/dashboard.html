@@ -135,6 +135,20 @@
       }
       @if (rep.independent_verification === 'checked') {
         <p class="hint">Independent verifier checked {{ rep.independent_observed_operations }} observed operation(s).</p>
+        @switch (rep.independent_authority) {
+          @case ('checked') {
+            <p class="hint">Independent delegation-authority checks completed against the recorded evidence.</p>
+          }
+          @case ('not_applicable') {
+            <p class="hint">No delegation authority evidence required checking.</p>
+          }
+          @case ('partial') {
+            <p class="hint warn">Independent delegation-authority verification is partial; some evidence is unavailable.</p>
+          }
+          @default {
+            <p class="hint warn">Independent delegation-authority verification was not checked.</p>
+          }
+        }
         @if (rep.independent_anchor_status === 'checked') {
           <p class="hint">Independent verifier checked {{ rep.independent_anchored_batches }} on-chain anchor(s).</p>
         } @else {

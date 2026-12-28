@@ -41,7 +41,10 @@ def integrated(monkeypatch, tmp_path):
     transport = httpx.MockTransport(forward_observer)
     executor = ObserverClient("http://127.0.0.1:8123", WRITE, public, transport)
     reader = ObserverEvidenceClient("http://127.0.0.1:8123", READ, public, transport)
-    verifier = TestClient(create_verifier(key_registry.public_key_b64("gateway"), VERIFY, reader))
+    verifier = TestClient(create_verifier(
+        key_registry.public_key_b64("gateway"), VERIFY, reader,
+        agent_public_keys={agent: key_registry.public_key_b64(agent) for agent in ("root-agent", "research-agent")},
+    ))
 
     def forward_verifier(request):
         response = verifier.request(
@@ -74,6 +77,7 @@ def test_dashboard_verification_uses_independent_observer(authenticated_client, 
     result = response.json()
     assert result["valid"] is True
     assert result["independent_verification"] == "checked"
+    assert result["independent_authority"] == "checked"
     assert result["independent_observed_operations"] == 1
     assert result["independent_anchor_status"] == "not_checked"
 

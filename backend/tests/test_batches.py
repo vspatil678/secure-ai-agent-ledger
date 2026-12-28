@@ -23,7 +23,7 @@ def codes(findings):
 
 
 def run(requests, log=None):
-    """Run N gateway requests (2 receipts each) plus 1 issuance receipt first."""
+    """Run N gateway requests (3 receipts each) plus 1 issuance receipt first."""
     log = log if log is not None else AuditLog()
     delegation = sign_delegation(
         DelegationRecord(
@@ -51,12 +51,12 @@ def run(requests, log=None):
 
 
 def test_sealed_workflow_verifies_cleanly():
-    log = run(2)  # 5 receipts
+    log = run(2)  # 7 receipts
     store = BatchStore(audit=log)
     batch = store.seal(WF)
 
     assert batch["batch_no"] == 1
-    assert (batch["first_seq"], batch["last_seq"], batch["leaf_count"]) == (1, 5, 5)
+    assert (batch["first_seq"], batch["last_seq"], batch["leaf_count"]) == (1, 7, 7)
     assert verify_all(log.get_workflow(WF), store.get_batches(WF)) == []
 
 
@@ -66,7 +66,7 @@ def test_second_batch_links_to_first():
     b1 = store.seal(WF)
     assert store.seal(WF) is None  # nothing new
 
-    run(1, log=log)  # adds 1 issuance + 2 receipts
+    run(1, log=log)  # adds 1 issuance + 3 receipts
     b2 = store.seal(WF)
 
     assert b2["batch_no"] == 2
@@ -86,11 +86,11 @@ def test_modified_receipt_after_sealing_detected():
 
 
 def test_tail_truncation_detected_against_sealed_commitment():
-    log = run(2)  # 5 receipts
+    log = run(2)  # 7 receipts
     store = BatchStore(audit=log)
     anchored = store.seal(WF)  # stands in for a commitment held outside the log
 
-    truncated = log.get_workflow(WF)[:3]  # drop the newest complete request
+    truncated = log.get_workflow(WF)[:4]  # drop the newest complete request
     assert verify_chain(truncated) == []  # the hash chain alone cannot see it
     assert "SEALED_RECEIPTS_MISSING" in codes(verify_batch(anchored, truncated))
 

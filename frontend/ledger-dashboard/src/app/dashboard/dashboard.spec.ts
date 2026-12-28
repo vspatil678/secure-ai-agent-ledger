@@ -97,6 +97,22 @@ describe('Dashboard', () => {
       expect(fixture.nativeElement.textContent).toContain('The independent verifier did not check the blockchain anchor.');
     });
 
+    it('shows independent authority coverage without treating partial or unchecked as complete', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      const cases = [
+        { status: 'checked' as const, text: 'Independent delegation-authority checks completed' },
+        { status: 'partial' as const, text: 'Independent delegation-authority verification is partial' },
+        { status: 'not_checked' as const, text: 'Independent delegation-authority verification was not checked' },
+      ];
+      for (const { status, text } of cases) {
+        loadWorkflow('wf-1', [issued], undefined, {
+          independent_verification: 'checked', independent_authority: status,
+        });
+        expect(fixture.nativeElement.textContent).toContain(text);
+      }
+    });
+
     it('warns when an ordinary workflow has receipts but no initiator', () => {
       auth.role.set('admin');
       fixture.detectChanges();

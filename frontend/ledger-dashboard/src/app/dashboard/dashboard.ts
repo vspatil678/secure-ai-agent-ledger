@@ -329,6 +329,8 @@ export class Dashboard {
         return `${r.agent_id ?? '?'} requests ${r.action ?? '?'}`;
       case 'outcome':
         return `${r.status ?? '?'}${r.reason_code && r.reason_code !== 'OK' ? ` (${r.reason_code})` : ''}`;
+      case 'authorization_granted':
+        return `authorized ${r.agent_id ?? '?'} to request ${r.action ?? '?'}`;
       case 'delegation_revoked':
         return `revoked by ${r.revoked_by ?? '?'} (${r.reason ?? '?'})`;
       case 'workflow_started':

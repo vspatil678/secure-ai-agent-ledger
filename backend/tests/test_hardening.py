@@ -173,6 +173,6 @@ def test_replay_attempt_is_audited():
     gateway.execute(request)
 
     receipts = log.get_workflow("wf-h")
-    assert len(receipts) == 5
+    assert len(receipts) == 6
     assert receipts[-1]["reason_code"] == "REPLAYED_REQUEST"
     assert verify_chain(receipts) == []

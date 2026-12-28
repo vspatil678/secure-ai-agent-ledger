@@ -152,9 +152,9 @@ def test_narrower_delegation_runs_through_the_chain(monkeypatch):
     ]
     assert types(wf) == [
         "delegation_issued", "delegation_issued", "delegation_issued",
-        "tool_selection", "intent", "outcome",
+        "tool_selection", "intent", "authorization_granted", "outcome",
         "delegation_selection", "delegation_issued",
-        "tool_selection", "intent", "outcome", "memory_handoff",
+        "tool_selection", "intent", "authorization_granted", "outcome", "memory_handoff",
     ]
     assert clean(wf)
 
@@ -237,7 +237,7 @@ def test_worker_without_tools_gets_no_tool_selection(monkeypatch):
     assert len(result["sub_delegations"]) == 1
     assert types(wf) == [
         "delegation_issued", "delegation_issued", "delegation_issued",
-        "tool_selection", "intent", "outcome",
+        "tool_selection", "intent", "authorization_granted", "outcome",
         "delegation_selection", "delegation_issued", "memory_handoff",
     ]
     assert [t["agent_id"] for t in result["tool_results"]] == ["research-agent"]

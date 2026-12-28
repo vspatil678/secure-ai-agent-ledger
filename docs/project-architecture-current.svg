@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="920" viewBox="0 0 1400 920" role="img" aria-labelledby="title description">
+  <title id="title">Secure AI Agent Ledger: implemented local architecture</title>
+  <desc id="description">Dashboard and API invoke orchestrated agents. A memory guard protects handoffs. A policy gateway records decisions and sends model and tool calls to a separate observer. Signed receipts, observer evidence and optional ledger anchors are checked by a separate verifier. Services share one local operator.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#334155"/></marker>
+    <style>
+      .bg{fill:#f8fafc}.plane{fill:#fff;stroke:#cbd5e1;stroke-width:2}.box{fill:#eff6ff;stroke:#2563eb;stroke-width:2}.guard{fill:#fff7ed;stroke:#ea580c;stroke-width:2}.audit{fill:#f0fdf4;stroke:#16a34a;stroke-width:2}.line{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#arrow)}.title{font:700 29px sans-serif;fill:#0f172a}.heading{font:700 19px sans-serif;fill:#0f172a}.label{font:700 16px sans-serif;fill:#0f172a}.small{font:14px sans-serif;fill:#334155}.note{font:13px sans-serif;fill:#475569}
+    </style>
+  </defs>
+  <rect class="bg" width="1400" height="920"/>
+  <text class="title" x="35" y="46">Secure AI Agent Ledger - implemented local architecture</text>
+  <text class="small" x="35" y="73">Development deployment: observer and verifier are separate processes, controlled by the same local operator.</text>
+  <rect class="plane" x="25" y="95" width="1350" height="445" rx="14"/>
+  <text class="heading" x="45" y="124">Execution plane</text>
+  <rect class="box" x="55" y="155" width="210" height="83" rx="9"/>
+  <text class="label" x="75" y="187">Dashboard / user</text><text class="small" x="75" y="211">Task and audit views</text>
+  <rect class="box" x="315" y="155" width="210" height="83" rx="9"/>
+  <text class="label" x="335" y="187">Backend API</text><text class="small" x="335" y="211">Authentication + workflow</text>
+  <rect class="box" x="575" y="145" width="255" height="105" rx="9"/>
+  <text class="label" x="595" y="177">LangGraph orchestration</text><text class="small" x="595" y="202">Root, research, analysis</text><text class="small" x="595" y="224">Scoped signed delegations</text>
+  <rect class="guard" x="575" y="295" width="255" height="105" rx="9"/>
+  <text class="label" x="595" y="327">Memory handoff guard</text><text class="small" x="595" y="352">Provenance + integrity</text><text class="small" x="595" y="374">Bounded heuristic scanning</text>
+  <rect class="box" x="885" y="145" width="220" height="105" rx="9"/>
+  <text class="label" x="905" y="177">Policy / tool gateway</text><text class="small" x="905" y="202">Scope, revocation, replay</text><text class="small" x="905" y="224">Records decision before call</text>
+  <rect class="box" x="1150" y="145" width="190" height="105" rx="9"/>
+  <text class="label" x="1170" y="177">Observer / executor</text><text class="small" x="1170" y="202">Separate process</text><text class="small" x="1170" y="224">Signed start + finish</text>
+  <rect class="box" x="1150" y="295" width="190" height="90" rx="9"/>
+  <text class="label" x="1170" y="327">Model + local tools</text><text class="small" x="1170" y="352">Provider may be remote</text>
+  <path class="line" d="M265 197 H315"/><path class="line" d="M525 197 H575"/><path class="line" d="M830 197 H885"/><path class="line" d="M1105 197 H1150"/>
+  <path class="line" d="M1245 250 V295"/><path class="line" d="M700 250 V295"/>
+  <text class="note" x="590" y="428">Handoffs are quoted and labelled as untrusted data.</text>
+  <text class="note" x="590" y="448">Heuristics can miss attacks or block benign text.</text>
+  <rect class="plane" x="25" y="560" width="1350" height="300" rx="14"/>
+  <text class="heading" x="45" y="590">Evidence and verification plane</text>
+  <rect class="audit" x="55" y="625" width="245" height="110" rx="9"/>
+  <text class="label" x="75" y="657">Receipt + batch store</text><text class="small" x="75" y="682">Signed delegations, intents,</text><text class="small" x="75" y="704">decisions, outcomes, handoffs</text>
+  <rect class="audit" x="355" y="625" width="220" height="110" rx="9"/>
+  <text class="label" x="375" y="657">Optional Besu ledger</text><text class="small" x="375" y="682">Batch commitments</text><text class="small" x="375" y="704">Read-only anchor checks</text>
+  <rect class="audit" x="640" y="625" width="275" height="110" rx="9"/>
+  <text class="label" x="660" y="657">Independent verifier</text><text class="small" x="660" y="682">Pinned gateway + agent keys</text><text class="small" x="660" y="704">Authority, receipts, observations</text>
+  <rect class="audit" x="980" y="625" width="270" height="110" rx="9"/>
+  <text class="label" x="1000" y="657">Observer evidence store</text><text class="small" x="1000" y="682">Separate signed operation log</text><text class="small" x="1000" y="704">Read by verifier</text>
+  <path class="line" d="M995 250 V505 H178 V625"/><path class="line" d="M1245 250 V625"/>
+  <path class="line" d="M300 680 H355"/><path class="line" d="M575 680 H640"/><path class="line" d="M980 680 H915"/>
+  <path class="line" d="M300 720 H620 V730 H640"/>
+  <text class="note" x="55" y="787">Legacy hash-only delegation evidence is partial. Revocations not recorded in the supplied evidence cannot be reconstructed.</text>
+  <text class="note" x="55" y="810">The verifier receives gateway-supplied receipts; missing unsealed evidence and shared operator control limit independence.</text>
+  <text class="note" x="55" y="833">The observer independently stores execution evidence. Anchoring is optional and is not shown as always enabled.</text>
+  <text class="note" x="35" y="894">Implementation overview; consult module guides for configuration and security boundaries.</text>
+</svg>

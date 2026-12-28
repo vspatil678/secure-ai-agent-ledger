@@ -7,8 +7,16 @@ delegation issuance coverage, lifecycle, batch sequences and Merkle roots.
 
 When configured, the verifier independently retrieves signed observer
 records, checks them against gateway receipts, and reads batch anchors from
-Besu using a read-only client. It reports whether each check ran. It does not
-validate the full signed delegation chain from the original records.
+Besu using a read-only client. It reports whether each check ran. With pinned
+agent public keys, it verifies recorded signed delegations, parent links,
+scope, expiry, recorded revocation and the pre-execution decision. New
+issuance receipts contain the full signed delegation, including its task,
+not just its hash; protect audit access accordingly.
+Historical hash-only issuances cannot be reconstructed and are reported as
+`partial`; missing configuration reports `not_checked`. Missing signer keys
+also make the check partial. Check findings as well as the coverage status.
+Revocations that were not recorded are invisible, and a revocation concurrent
+with an in-flight authorization may not be reflected in the decision.
 Caller-supplied evidence can omit an unsealed tail that has no observer record.
 `claimed_sealed_through` comes from supplied batches, not an external
 commitment; `no_findings` alone is not proof of complete evidence.
@@ -50,7 +58,22 @@ verifier.
    Share the token securely with authorized verifier clients. Never commit it
    or place it in an example file.
 
-3. Configure and start the observer and verifier as described in the
+3. Pin the existing root and every delegation signer public key in the
+   verifier, through a trusted channel. For example, with the appropriate
+   private-key passphrase already provided to the exporter:
+
+   ```powershell
+   $root = & .\.venv\Scripts\python.exe -m verification.export_public_key --key .keys\root-agent.key
+   $research = & .\.venv\Scripts\python.exe -m verification.export_public_key --key .keys\research-agent.key
+   $env:VERIFIER_AGENT_PUBLIC_KEYS = @{ 'root-agent' = $root; 'research-agent' = $research } | ConvertTo-Json -Compress
+   ```
+
+   Use the configured key paths, not replacement keys; include any additional
+   agents that sign delegations. Key rotation and historical key pinning
+   require an independently managed trust policy; the current mapping holds
+   one public key per agent.
+
+4. Configure and start the observer and verifier as described in the
    [observer guide](../observation/README.md). Set
    `VERIFIER_OBSERVER_URL`, `VERIFIER_OBSERVER_READ_TOKEN`, and
    `VERIFIER_OBSERVER_PUBLIC_KEY`; the backend requires the observer check to

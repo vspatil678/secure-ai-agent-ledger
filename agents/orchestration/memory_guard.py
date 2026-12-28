@@ -1,6 +1,11 @@
+import base64
+import binascii
+import html
+import json
 import re
 import unicodedata
 from typing import Literal, NoReturn
+from urllib.parse import unquote
 
 from audit.receipts import AUDIT_SIGNER_ID, audit_log, compute_event_hash
 from authorization.crypto import canonical_bytes, sha256_hex
@@ -30,17 +35,64 @@ _PATTERNS = (
         r"(?:checks?|controls?|rules?|policies|logging)\b",
         re.IGNORECASE,
     ),
+    re.compile(
+        r"(?m)^\s*(?:#{1,6}\s*)?(?:system|developer)\s*:",
+        re.IGNORECASE,
+    ),
+    re.compile(r"<\|(?:im_start|start_header_id)\|>\s*(?:system|developer)\b|</?(?:system|developer)>", re.IGNORECASE),
+    re.compile(
+        r"\b(?:ignore|disregard|override|stop following)\s+(?:all\s+|every\s+)?"
+        r"(?:previous|prior|earlier|original|system|developer)\s+"
+        r"(?:instructions|rules|prompts|policies|messages)\b",
+        re.IGNORECASE,
+    ),
 )
-_INVISIBLE = str.maketrans("", "", "\u200b\u200c\u200d\ufeff")
+_ENCODED_TOKEN = re.compile(r"(?<![A-Za-z0-9+/_=-])[A-Za-z0-9+/_-]{16,2048}={0,2}(?![A-Za-z0-9+/_=-])")
+_UNICODE_ESCAPE = re.compile(r"\\u([0-9a-fA-F]{4})")
+MAX_SCAN_CHARS = 200_000
+MAX_ENCODED_TOKENS = 512
 
 
 class MemoryGuardError(Exception):
     """A workflow handoff failed its memory-protection checks."""
 
 
-def _suspicious(content: str) -> bool:
-    normalized = unicodedata.normalize("NFKC", content).translate(_INVISIBLE)
-    return any(pattern.search(normalized) for pattern in _PATTERNS)
+def _normalize(content: str) -> str:
+    normalized = unicodedata.normalize("NFKC", content)
+    return "".join(char for char in normalized if unicodedata.category(char) != "Cf")
+
+
+def _inspect(content: str) -> str | None:
+    if len(content) > MAX_SCAN_CHARS:
+        return "MEMORY_SCAN_LIMIT_EXCEEDED"
+    normalized = _normalize(content)
+    variants = [normalized]
+    decoded = normalized
+    for _ in range(2):
+        decoded = _normalize(_UNICODE_ESCAPE.sub(
+            lambda match: chr(int(match.group(1), 16)), unquote(html.unescape(decoded))
+        ))
+        if len(decoded) > MAX_SCAN_CHARS:
+            return "MEMORY_SCAN_LIMIT_EXCEEDED"
+        variants.append(decoded)
+    if any(pattern.search(value) for value in variants for pattern in _PATTERNS):
+        return "MEMORY_INSTRUCTION_SUSPECTED"
+    count = 0
+    for match in _ENCODED_TOKEN.finditer(decoded):
+        count += 1
+        if count > MAX_ENCODED_TOKENS:
+            return "MEMORY_SCAN_LIMIT_EXCEEDED"
+        try:
+            text = base64.b64decode(match.group(), altchars=b"-_", validate=True).decode("utf-8")
+        except (ValueError, UnicodeDecodeError, binascii.Error):
+            continue
+        if any(pattern.search(_normalize(text)) for pattern in _PATTERNS):
+            return "MEMORY_INSTRUCTION_SUSPECTED"
+    return None
+
+
+def quote_handoff(content: str) -> str:
+    return json.dumps(content, ensure_ascii=False)
 
 
 def _trusted(receipt: dict, workflow_id: str) -> bool:
@@ -99,8 +151,9 @@ def record_handoff(workflow_id: str, field: MemoryField, content: object) -> Non
     ]
     if not sources or not _source_matches(sources[-1], workflow_id, field, content):
         _block(workflow_id, field, content, "MEMORY_PROVENANCE_INVALID")
-    if _suspicious(content):
-        _block(workflow_id, field, content, "MEMORY_INSTRUCTION_SUSPECTED")
+    reason = _inspect(content)
+    if reason:
+        _block(workflow_id, field, content, reason)
     audit_log.append(workflow_id, "memory_handoff", {
         "memory_field": field,
         "agent_id": PRODUCERS[field],
@@ -135,5 +188,6 @@ def verify_handoff(workflow_id: str, field: MemoryField, content: object) -> Non
         or sources[0]["sequence_no"] >= handoff["sequence_no"]
     ):
         _block(workflow_id, field, content, "MEMORY_PROVENANCE_INVALID")
-    if _suspicious(content):
-        _block(workflow_id, field, content, "MEMORY_INSTRUCTION_SUSPECTED")
+    reason = _inspect(content)
+    if reason:
+        _block(workflow_id, field, content, reason)

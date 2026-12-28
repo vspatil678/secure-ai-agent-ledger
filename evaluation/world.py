@@ -135,7 +135,7 @@ def forge_child(parent, issuer, agent, actions, **overrides):
 def standard_workflow(env, extra_batch=False, text="a b c"):
     """Root grant, sub-delegation, two gateway calls, seal and anchor.
 
-    Produces 6 receipts (1 batch), or 8 receipts (2 batches) with extra_batch.
+    Produces 8 receipts (1 batch), or 11 receipts (2 batches) with extra_batch.
     """
     parent = env.root_grant()
     child = env.child(parent, "research-agent", "research-worker")
