@@ -7,6 +7,7 @@ from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
 from authorization.issuance import record_issuance
 from gateway.model import delegated_model
+from agents.orchestration.memory_guard import verify_handoff
 
 ROOT_AGENT_ID = "root-agent"
 key_registry.register(ROOT_AGENT_ID)
@@ -46,6 +47,8 @@ def root_plan(state: dict) -> dict:
 
 
 def root_finalize(state: dict) -> dict:
+    verify_handoff(state["workflow_id"], "research_output", state["research_output"])
+    verify_handoff(state["workflow_id"], "analysis_output", state["analysis_output"])
     selected = settings_for_provider(settings, state.get("llm_provider"))
     llm = delegated_model(state, ROOT_AGENT_ID, create_llm(selected), selected)
 

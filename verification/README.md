@@ -13,6 +13,10 @@ Caller-supplied evidence can omit an unsealed tail that has no observer record.
 `claimed_sealed_through` comes from supplied batches, not an external
 commitment; `no_findings` alone is not proof of complete evidence.
 
+The verifier also reports signed `memory_guard_blocked` receipts. Because
+handoff text is not stored in these receipts, the verifier cannot independently
+rerun the suspicious-instruction scan or judge the text's accuracy.
+
 ## Local development
 
 Use the backend virtual environment. The gateway must already have a

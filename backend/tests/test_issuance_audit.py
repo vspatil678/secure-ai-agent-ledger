@@ -305,6 +305,7 @@ def test_workflow_records_sub_delegation(monkeypatch):
         "tool_selection", "intent", "outcome",
         "delegation_selection", "delegation_issued",
         "tool_selection", "intent", "outcome",
+        "memory_handoff", "memory_handoff",
     ]
     assert verify_chain(receipts) == []
     assert verify_delegation_coverage(receipts) == []

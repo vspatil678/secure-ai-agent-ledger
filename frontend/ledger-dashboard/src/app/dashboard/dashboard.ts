@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
 import { forkJoin } from 'rxjs';
 
 import { LedgerApi, LlmProvider, describeError } from '../services/ledger-api';
@@ -14,6 +15,26 @@ const RECENT_MAX = 8;
 interface TamperView {
   description: string;
   report: VerifyReport;
+}
+
+function memoryBlock(err: unknown): { workflowId: string; message: string } | null {
+  if (!(err instanceof HttpErrorResponse) || err.status !== 409) {
+    return null;
+  }
+  const body: unknown = err.error;
+  if (!body || typeof body !== 'object' || !('detail' in body)) {
+    return null;
+  }
+  const detail = body.detail;
+  if (
+    !detail || typeof detail !== 'object' || !('code' in detail) ||
+    detail.code !== 'MEMORY_GUARD_BLOCKED' || !('workflow_id' in detail) ||
+    typeof detail.workflow_id !== 'string' || !('message' in detail) ||
+    typeof detail.message !== 'string'
+  ) {
+    return null;
+  }
+  return { workflowId: detail.workflow_id, message: detail.message };
 }
 
 function loadRecent(): string[] {
@@ -124,12 +145,16 @@ export class Dashboard {
       },
       error: (err: unknown) => {
         this.running.set(false);
-        this.error.set(describeError(err));
+        const blocked = memoryBlock(err);
+        if (blocked) {
+          this.open(blocked.workflowId, blocked.message);
+        }
+        this.error.set(blocked?.message ?? describeError(err));
       },
     });
   }
 
-  protected open(id: string): void {
+  protected open(id: string, failureContext?: string): void {
     const workflowId = id.trim();
     if (!workflowId) {
       return;
@@ -168,7 +193,8 @@ export class Dashboard {
           return;
         }
         this.loading.set(false);
-        this.error.set(describeError(err));
+        const message = describeError(err);
+        this.error.set(failureContext ? `${failureContext} ${message}` : message);
       },
     });
   }
@@ -319,6 +345,10 @@ export class Dashboard {
         return `${r.issuer_id ?? '?'} was refused delegating to ${r.target_agent ?? '?'}: ${r.reason_code ?? '?'}`;
       case 'workflow_finished':
         return `finished: ${r.status ?? '?'}${r.error_type ? ` (${r.error_type})` : ''}`;
+      case 'memory_handoff':
+        return `protected handoff from ${r.agent_id ?? '?'}`;
+      case 'memory_guard_blocked':
+        return `blocked ${r.agent_id ?? '?'} handoff: ${r.reason_code ?? '?'}`;
       default:
         return '';
     }

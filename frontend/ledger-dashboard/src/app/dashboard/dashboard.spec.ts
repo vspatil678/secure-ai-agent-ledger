@@ -192,6 +192,50 @@ describe('Dashboard', () => {
       expect(root.textContent).toContain('Google Gemini requires GOOGLE_API_KEY');
     });
 
+    it('opens the blocked workflow and displays memory guard findings', () => {
+      auth.role.set('operator');
+      fixture.detectChanges();
+      clickButton('Run task');
+      http.expectOne(`${API_BASE}/agents/execute`).flush({
+        detail: {
+          code: 'MEMORY_GUARD_BLOCKED', workflow_id: 'wf-blocked',
+          message: 'Workflow wf-blocked was blocked by the memory guard.',
+        },
+      }, { status: 409, statusText: 'Conflict' });
+      http.expectOne(`${API_BASE}/audit/wf-blocked/receipts`)
+        .flush({ workflow_id: 'wf-blocked', receipts: [] });
+      http.expectOne(`${API_BASE}/audit/wf-blocked/verify`).flush({
+        ...report('wf-blocked', 0), valid: false,
+        findings: [{ code: 'MEMORY_INSTRUCTION_SUSPECTED' }],
+      });
+      http.expectOne(`${API_BASE}/audit/wf-blocked/batches`)
+        .flush({ workflow_id: 'wf-blocked', batches: [] });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('blocked by the memory guard');
+      expect(fixture.nativeElement.textContent).toContain('suspicious instruction pattern');
+    });
+
+    it('keeps the blocked workflow ID visible if verification is unavailable', () => {
+      auth.role.set('operator');
+      fixture.detectChanges();
+      clickButton('Run task');
+      http.expectOne(`${API_BASE}/agents/execute`).flush({
+        detail: {
+          code: 'MEMORY_GUARD_BLOCKED', workflow_id: 'wf-blocked',
+          message: 'Workflow wf-blocked was blocked by the memory guard.',
+        },
+      }, { status: 409, statusText: 'Conflict' });
+      http.expectOne(`${API_BASE}/audit/wf-blocked/receipts`);
+      const verify = http.expectOne(`${API_BASE}/audit/wf-blocked/verify`);
+      http.expectOne(`${API_BASE}/audit/wf-blocked/batches`);
+      verify.flush({ detail: 'Independent verification unavailable' }, {
+        status: 503, statusText: 'Service Unavailable',
+      });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Workflow wf-blocked was blocked');
+      expect(fixture.nativeElement.textContent).toContain('Independent verification unavailable');
+    });
+
     it('cancels revocation without sending a request', () => {
       auth.role.set('admin');
       fixture.detectChanges();

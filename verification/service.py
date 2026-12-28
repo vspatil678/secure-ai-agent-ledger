@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 from audit.coverage import verify_delegation_coverage
 from audit.anchor_verify import unanchored_batches, verify_anchors
 from audit.lifecycle import verify_lifecycle
+from audit.memory import verify_memory_guard
 from audit.verification import verify_batch, verify_batch_sequence, verify_chain
 from observation.client import ObserverError, ObserverEvidenceClient
 from observation.evidence import reconcile_observations
@@ -98,6 +99,7 @@ def create_app(
             findings += verify_chain(receipts, verifier)
             findings += verify_delegation_coverage(receipts)
             findings += verify_lifecycle(receipts)
+            findings += verify_memory_guard(receipts)
             findings += verify_batch_sequence(batches)
             for batch in batches:
                 findings += verify_batch(batch, receipts, verifier)

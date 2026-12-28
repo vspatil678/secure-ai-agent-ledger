@@ -22,6 +22,9 @@ single-validator development network.
   Gemini. The configured provider and model are recorded in the start receipt.
 - Signed delegation records, a tool allow-list, authorization checks,
   revocation, and replay checks.
+- Hash-only provenance and heuristic suspicious-instruction checks on research
+  and analysis handoffs; flagged handoffs stop the workflow and appear as
+  audit findings.
 - Signed workflow receipts, lifecycle events, batch commitments, optional Besu
   anchors, and layered verification reports.
 - A separate tool observer and public-key-only verifier that reconcile
@@ -44,6 +47,7 @@ single-validator development network.
 | **HS256** | Signs and verifies user authentication tokens. | [tokens.py](auth/tokens.py) |
 | **QBFT** | Provides consensus for the optional local Besu network, configured with one development validator. | [qbftConfigFile.json](besu/qbftConfigFile.json) |
 | **Keccak-256** | Derives an on-chain key from each workflow ID. | [besu_client.py](blockchain/besu_client.py) |
+| **Pattern matching** | Flags certain suspicious instructions in agent handoffs; it is not a general-purpose poisoning detector. | [memory_guard.py](agents/orchestration/memory_guard.py) |
 
 For AI, configurable Ollama or Gemini models generate agent responses;
 [LangGraph](agents/orchestration/graph.py) coordinates their workflow.
@@ -66,7 +70,9 @@ For AI, configurable Ollama or Gemini models generate agent responses;
 5. `agents/orchestration/graph.py` runs `root_plan`, `research_agent`,
    `analysis_agent`, and `root_finalize` in that order. Model calls use the
    selected provider through the gateway and observer. Research can propose tools
-   and child delegations; proposals are checked before use.
+   and child delegations; proposals are checked before use. Research and
+   analysis handoffs are checked against signed model-outcome hashes and
+   scanned for selected suspicious instruction patterns before consumption.
 6. `gateway/secure_gateway.py` records tool intent, checks the delegation,
    permissions, revocation and replay state, sends allowed requests to
    `observation/service.py`, and records the signed observed outcome.
@@ -82,6 +88,12 @@ For AI, configurable Ollama or Gemini models generate agent responses;
 Gemini sends the prompt and agent-generated content to Google. Use it only with
 data you are authorized to send to that provider. An Ollama endpoint is local
 only if `OLLAMA_BASE_URL` points to a local service.
+
+The memory guard applies to temporary research and analysis text, not a
+persistent memory database, the user prompt, or the final answer. It can miss
+semantic or disguised poisoning and can block benign discussion of attacks.
+Hashes are not encryption. A compromised gateway, signer, or observer is outside
+the handoff-provenance guarantee.
 
 ## Installation: Windows and PowerShell
 

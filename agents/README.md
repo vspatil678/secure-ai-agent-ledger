@@ -16,6 +16,9 @@ analysis, and a final response. Start with the [repository execution flow](../RE
 5. `root_finalize` in [root_agent/agent.py](root_agent/agent.py) produces the
    response. The selected provider comes from [llm/factory.py](../llm/factory.py).
 
+Research and analysis outputs pass through the
+[memory guard](orchestration/README.md) before downstream use.
+
 [models/](models/README.md) contains delegation and execution-context models.
 An `__init__.py` makes a directory a Python package; it is not a separate
 workflow step.

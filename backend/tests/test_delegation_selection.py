@@ -154,7 +154,7 @@ def test_narrower_delegation_runs_through_the_chain(monkeypatch):
         "delegation_issued", "delegation_issued", "delegation_issued",
         "tool_selection", "intent", "outcome",
         "delegation_selection", "delegation_issued",
-        "tool_selection", "intent", "outcome",
+        "tool_selection", "intent", "outcome", "memory_handoff",
     ]
     assert clean(wf)
 
@@ -175,7 +175,7 @@ def test_escalation_is_refused_and_logged(monkeypatch):
     ]
     assert types(wf) == [
         "delegation_issued", "delegation_issued", "delegation_issued",
-        "tool_selection", "delegation_selection", "delegation_refused",
+        "tool_selection", "delegation_selection", "delegation_refused", "memory_handoff",
     ]
     assert clean(wf)
 
@@ -213,7 +213,7 @@ def test_unrecorded_selection_creates_no_delegation(monkeypatch):
         monkeypatch, NO_TOOLS, delegations(("research-worker", ["text.word_count"]))
     )
     assert result["sub_delegations"] == []
-    assert types(wf) == ["delegation_issued", "delegation_issued", "delegation_issued"]
+    assert types(wf) == ["delegation_issued", "delegation_issued", "delegation_issued", "memory_handoff"]
 
 
 def test_issuance_recording_failure_is_refused(monkeypatch):
@@ -238,7 +238,7 @@ def test_worker_without_tools_gets_no_tool_selection(monkeypatch):
     assert types(wf) == [
         "delegation_issued", "delegation_issued", "delegation_issued",
         "tool_selection", "intent", "outcome",
-        "delegation_selection", "delegation_issued",
+        "delegation_selection", "delegation_issued", "memory_handoff",
     ]
     assert [t["agent_id"] for t in result["tool_results"]] == ["research-agent"]
 

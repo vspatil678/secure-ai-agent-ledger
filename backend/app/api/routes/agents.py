@@ -3,6 +3,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from audit.lifecycle import LIFECYCLE_VERSION
 from agents.orchestration.graph import create_agent_graph
+from agents.orchestration.memory_guard import MemoryGuardError
 from audit.batches import batch_store
 from audit.receipts import audit_log
 from auth.deps import require_operator
@@ -60,10 +61,14 @@ def execute_agent(request: AgentRequest, user: User = Depends(require_operator))
         "sub_delegations": [],
     }
 
+    memory_blocked = False
     try:
         result = workflow.invoke(initial_state)
         status = "completed" if result.get("execution_status") == "completed" else "failed"
         error_type = ""
+    except MemoryGuardError as exc:
+        result, status, error_type = None, "failed", type(exc).__name__
+        memory_blocked = True
     except Exception as exc:
         # Only the exception class name is recorded, never its message.
         result, status, error_type = None, "failed", type(exc).__name__
@@ -89,6 +94,15 @@ def execute_agent(request: AgentRequest, user: User = Depends(require_operator))
     )
 
     if result is None:
+        if memory_blocked:
+            raise HTTPException(
+                status_code=409,
+                detail={
+                    "code": "MEMORY_GUARD_BLOCKED",
+                    "workflow_id": workflow_id,
+                    "message": f"Workflow {workflow_id} was blocked by the memory guard. Review its findings.",
+                },
+            )
         raise HTTPException(
             status_code=500,
             detail=f"The task failed. Workflow {workflow_id} records the failure.",

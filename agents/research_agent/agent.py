@@ -1,5 +1,6 @@
 from agents.delegation_flow import apply_delegations
 from agents.delegation_selection import select_delegations
+from agents.orchestration.memory_guard import record_handoff
 from agents.tool_selection import select_tools
 from audit.receipts import audit_log
 from authorization.identity import key_registry
@@ -149,6 +150,7 @@ def research_agent(state: dict) -> dict:
     """
 
     output = llm.invoke(prompt)
+    record_handoff(state["workflow_id"], "research_output", output.content)
     return {
         "research_output": output.content,
         "tool_results": tool_results,

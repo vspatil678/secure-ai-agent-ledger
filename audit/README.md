@@ -11,7 +11,8 @@ verification findings.
    [merkle.py](merkle.py).
 3. [verification.py](verification.py) contains public-key-compatible receipt
    and batch checks; [verifier.py](verifier.py) combines them with
-   [coverage.py](coverage.py), and [lifecycle.py](lifecycle.py) checks.
+   [coverage.py](coverage.py), [memory.py](memory.py), and
+   [lifecycle.py](lifecycle.py) checks.
 4. [anchor_verify.py](anchor_verify.py) compares available anchors with the
    recorded batches. The API report is assembled in
    [../backend/app/api/routes/audit.py](../backend/app/api/routes/audit.py).
