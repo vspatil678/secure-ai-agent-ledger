@@ -1,7 +1,7 @@
 import copy
 import threading
 from typing import Callable
-
+from datetime import datetime
 
 class InMemoryChainStore:
     """Development/test store: per-workflow, ordered, append-only records."""
@@ -22,6 +22,21 @@ class InMemoryChainStore:
     def list_workflow(self, workflow_id: str) -> list[dict]:
         with self._lock:
             return copy.deepcopy(self._data.get(workflow_id, []))
+
+    def workflow_activity(self, since):
+        """(workflow_id, time of newest receipt) for workflows active since `since`."""
+        with self._lock:
+            found = []
+            for workflow_id, chain in self._data.items():
+                if not chain:
+                    continue
+                try:
+                    last = datetime.fromisoformat(chain[-1]["timestamp_utc"])
+                except (KeyError, ValueError, TypeError):
+                    continue
+                if last.tzinfo is not None and last >= since:
+                    found.append((workflow_id, last))
+            return found
 
 
 class InMemoryRevocationStore:

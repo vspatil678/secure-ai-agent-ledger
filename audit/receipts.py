@@ -29,6 +29,9 @@ class AuditLog:
     def __init__(self, store=None):
         self._store = store if store is not None else InMemoryChainStore()
 
+    def workflow_activity(self, since) -> list:
+        return self._store.workflow_activity(since)
+
     def append(self, workflow_id: str, event_type: str, fields: dict) -> dict:
         def build(last: dict | None) -> dict:
             receipt = {

@@ -56,6 +56,17 @@ class PostgresChainStore:
             ).fetchall()
         return [row[0] for row in rows]
 
+    def workflow_activity(self, since):
+        with _connect(self._dsn) as conn:
+            rows = conn.execute(
+                sql.SQL(
+                    "SELECT workflow_id, max(created_at) FROM {} "
+                    "GROUP BY workflow_id HAVING max(created_at) >= %s"
+                ).format(self._table),
+                (since,),
+            ).fetchall()
+        return [(row[0], row[1]) for row in rows]
+
 
 def new_receipt_store(dsn: str) -> PostgresChainStore:
     return PostgresChainStore(dsn, "audit_receipts", "sequence_no", "receipt:")
@@ -63,7 +74,6 @@ def new_receipt_store(dsn: str) -> PostgresChainStore:
 
 def new_batch_store(dsn: str) -> PostgresChainStore:
     return PostgresChainStore(dsn, "audit_batches", "batch_no", "batch:")
-
 
 class PostgresRevocationStore:
     def __init__(self, dsn: str):
