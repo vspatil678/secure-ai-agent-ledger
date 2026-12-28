@@ -134,11 +134,12 @@ def test_sealing_without_new_events_is_a_noop(capsys):
     login("audit-admin")
     seal_system()
     before = batch_store.get_batches(SYSTEM_AUTH_WORKFLOW)
+    capsys.readouterr()
 
     seal_system()
 
     assert batch_store.get_batches(SYSTEM_AUTH_WORKFLOW) == before
-    assert "No system authentication receipts to seal." in capsys.readouterr().out
+    assert "nothing new to seal" in capsys.readouterr().out
 
 
 def test_sealing_failure_is_reported(monkeypatch):

@@ -164,7 +164,7 @@ def test_resigned_delegation_hash_mismatch_flagged():
 
 def test_workflow_records_sub_delegation(monkeypatch):
     class FakeMessage:
-        content = "stub output"
+        content = '{"tool_calls":[{"action":"text.word_count","arguments":{"text":"a b c"}}]}'
 
     class FakeLLM:
         def invoke(self, prompt):
@@ -194,7 +194,7 @@ def test_workflow_records_sub_delegation(monkeypatch):
     receipts = audit_log.get_workflow("wf-sub")
     assert [r["event_type"] for r in receipts] == [
         "delegation_issued", "delegation_issued",
-        "intent", "outcome",
+        "tool_selection", "intent", "outcome",
         "delegation_issued",
         "intent", "outcome",
     ]

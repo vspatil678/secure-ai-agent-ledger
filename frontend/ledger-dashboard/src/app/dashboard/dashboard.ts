@@ -303,6 +303,8 @@ export class Dashboard {
         return `${r.username ?? '?'} signed in (${r.role ?? '?'})`;
       case 'login_lockout':
         return `${r.username ?? '?'} locked out after repeated failed sign-ins`;
+      case 'tool_selection':
+        return `${r.agent_id ?? '?'} proposed ${r.proposed_count ?? 0} tool call(s) (${r.selection_status ?? '?'})`;
       default:
         return '';
     }

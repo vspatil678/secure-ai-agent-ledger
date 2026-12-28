@@ -128,7 +128,7 @@ def test_tail_truncation_is_a_known_gap():
 
 def test_research_agent_calls_gateway(monkeypatch):
     class FakeMessage:
-        content = "stub output"
+        content = '{"tool_calls":[{"action":"text.word_count","arguments":{"text":"a b c"}}]}'
 
     class FakeLLM:
         def invoke(self, prompt):
@@ -151,5 +151,9 @@ def test_research_agent_calls_gateway(monkeypatch):
 
     assert result["tool_results"][0]["status"] == "executed"
     receipts = audit_log.get_workflow("wf-wired")
-    assert len(receipts) == 7
+    assert [receipt["event_type"] for receipt in receipts] == [
+        "delegation_issued", "delegation_issued",
+        "tool_selection", "intent", "outcome",
+        "delegation_issued", "intent", "outcome",
+    ]
     assert verify_chain(receipts) == []

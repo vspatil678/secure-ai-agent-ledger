@@ -24,6 +24,8 @@ export interface Receipt {
   initiator_role?: string;
   username?: string;
   role?: string;
+  selection_status?: string;
+  proposed_count?: number;
 }
 
 export interface Batch {
