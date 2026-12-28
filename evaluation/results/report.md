@@ -1,7 +1,7 @@
 # Evaluation report
 
-- Generated (UTC): 2026-12-24T07:55:06+00:00
-- Commit: ef5617d
+- Generated (UTC): 2026-12-28T10:03:10+00:00
+- Commit: bd05c84
 - Python: 3.12.10 on Windows-11-10.0.26200-SP0
 - Scenario storage: in-memory stores and keys; anchors via an in-memory model of the contract rules
 
@@ -9,11 +9,11 @@
 
 | Measure | Result |
 |---|---|
-| Benign scenarios raising a false alarm | 0 / 3 |
+| Benign scenarios raising a false alarm | 0 / 5 |
 | Gateway attacks blocked and logged | 13 / 13 |
-| Audit attacks detected by L1 (Hash chain + signatures) | 3 / 11 |
-| Audit attacks detected by L2 (+ batches + delegation coverage) | 8 / 11 |
-| Audit attacks detected by L3 (+ on-chain anchors) | 11 / 11 |
+| Audit attacks detected by L1 (Hash chain + signatures) | 3 / 14 |
+| Audit attacks detected by L2 (+ batches + delegation coverage) | 11 / 14 |
+| Audit attacks detected by L3 (+ on-chain anchors) | 14 / 14 |
 | Documented gaps still undetected | 1 / 1 |
 
 ## Gateway attacks
@@ -49,6 +49,9 @@
 | full_rewrite_with_keys | - | - | detected | ANCHORED_ROOT_MISMATCH, LOCAL_BATCH_DIFFERS_FROM_ANCHOR |
 | unrecorded_delegation | - | detected | detected | UNRECORDED_DELEGATION |
 | resigned_delegation | - | detected | detected | DELEGATION_HASH_MISMATCH |
+| unfinished_workflow | - | detected | detected | WORKFLOW_UNFINISHED |
+| finish_receipt_deleted | - | detected | detected | ANCHORED_RECEIPTS_MISSING, SEALED_RECEIPTS_MISSING |
+| receipts_after_finish | - | detected | detected | RECEIPTS_AFTER_FINISH |
 | unsealed_tail_deleted (known gap) | - | - | - | - |
 
 ## Benign scenarios
@@ -58,6 +61,8 @@
 | normal_workflow | no | - |
 | normal_two_batches | no | - |
 | legitimate_denial | no | - |
+| recorded_failed_run | no | - |
+| run_still_in_progress | no | - |
 
 ## Performance
 
@@ -65,29 +70,29 @@
 
 | Path | Calls | Mean ms | p50 ms | p95 ms |
 |---|---|---|---|---|
-| Direct tool call | 300 | 0.0013 | 0.0009 | 0.0023 |
-| Gateway (authorize + 2 signed receipts) | 300 | 0.4662 | 0.4193 | 0.7403 |
+| Direct tool call | 300 | 0.001 | 0.0008 | 0.0023 |
+| Gateway (authorize + 2 signed receipts) | 300 | 0.3955 | 0.3327 | 0.6952 |
 
 ### Gateway overhead (PostgreSQL storage)
 
 | Path | Calls | Mean ms | p50 ms | p95 ms |
 |---|---|---|---|---|
-| Gateway | 100 | 129.7965 | 143.5321 | 166.4249 |
+| Gateway | 100 | 100.6392 | 95.5377 | 128.6426 |
 
 ### Anchoring on Besu
 
 | Operation | Runs | Mean ms | p50 ms | p95 ms |
 |---|---|---|---|---|
-| Anchor write | 5 | 1775.3113 | 1928.2712 | 1937.9404 |
-| Anchor read | 5 | 64.0714 | 64.3798 | 70.3307 |
+| Anchor write | 5 | 1680.8097 | 1951.216 | 1981.6641 |
+| Anchor read | 5 | 32.4695 | 32.6513 | 46.773 |
 
 ### Sealing, verification and storage
 
 | Receipts | Seal ms | Verify ms | Proof ms | Proof steps | Bytes per receipt | Findings |
 |---|---|---|---|---|---|---|
-| 99 | 1.672 | 22.05 | 2.602 | 7 | 810 | 0 |
-| 499 | 7.147 | 92.307 | 11.814 | 9 | 810 | 0 |
-| 999 | 12.487 | 183.559 | 23.522 | 10 | 810 | 0 |
+| 99 | 1.0 | 14.053 | 1.889 | 7 | 810 | 0 |
+| 499 | 5.649 | 101.303 | 22.906 | 9 | 810 | 0 |
+| 999 | 9.597 | 142.389 | 18.954 | 10 | 810 | 0 |
 
 ## How to read these results
 

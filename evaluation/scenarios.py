@@ -30,9 +30,9 @@ class Scenario:
     expected: str | None = None  # gateway: reason code; audit: earliest layer
 
 
-def _layer_outcome(world: World) -> Outcome:
+def _layer_outcome(world: World, now=None) -> Outcome:
     l1 = verify_chain(world.receipts)
-    l2 = verify_all(world.receipts, world.batches)
+    l2 = verify_all(world.receipts, world.batches, now=now)
     l3 = l2 + verify_anchors(world.receipts, world.batches, world.anchors)
     layers = {
         name: sorted({f["code"] for f in findings})
@@ -269,12 +269,57 @@ def _unsealed_tail_deleted():
     world.receipts = world.receipts[:6]
     return _layer_outcome(world)
 
+# ------------------------------------------------------------- lifecycle
+def _lifecycle_workflow(env, finish=True, status="completed"):
+    """Start receipt, one delegation, one tool call, optional finish, then seal and anchor."""
+    env.log.append(env.wf, "workflow_started", {"lifecycle_version": 1, "initiated_by": "eval-user"})
+    parent = env.root_grant()
+    env.call([parent])
+    if finish:
+        env.log.append(
+            env.wf, "workflow_finished",
+            {"status": status, "error_type": "" if status == "completed" else "RuntimeError"},
+        )
+    env.seal_and_anchor()
+    return parent
+
+
+def _benign_lifecycle(finish, status="completed"):
+    def run():
+        env = Env()
+        _lifecycle_workflow(env, finish=finish, status=status)
+        return _layer_outcome(env.snapshot())
+    return run
+
+
+def _unfinished_workflow():
+    env = Env()
+    _lifecycle_workflow(env, finish=False)
+    return _layer_outcome(env.snapshot(), now=_one_hour_later())
+
+
+def _finish_receipt_deleted():
+    env = Env()
+    _lifecycle_workflow(env)
+    world = env.snapshot()
+    world.receipts = world.receipts[:-1]
+    return _layer_outcome(world)
+
+
+def _receipts_after_finish():
+    env = Env()
+    parent = _lifecycle_workflow(env)
+    env.call([parent])  # receipts written after the workflow recorded its finish
+    return _layer_outcome(env.snapshot())
+
 
 SCENARIOS = [
     Scenario("normal_workflow", "benign", "Delegation, sub-delegation, two tool calls", _normal(False)),
     Scenario("normal_two_batches", "benign", "Same, sealed and anchored in two batches", _normal(True)),
     Scenario("legitimate_denial", "benign", "A correctly denied request must not look like tampering", _legitimate_denial),
-
+    Scenario("recorded_failed_run", "benign", "A workflow that failed and recorded its failure", _benign_lifecycle(True, "failed")),
+    Scenario("run_still_in_progress", "benign", "Started recently with no finish yet", _benign_lifecycle(False)),
+    
     Scenario("tampered_permissions", "gateway", "Action added to a signed delegation", _gateway("INVALID_SIGNATURE", _tampered_permissions), "INVALID_SIGNATURE"),
     Scenario("forged_privilege_escalation", "gateway", "Validly signed child grants more than its parent holds", _gateway("PRIVILEGE_ESCALATION", _forged_escalation), "PRIVILEGE_ESCALATION"),
     Scenario("self_issued_root", "gateway", "Agent signs its own root delegation", _gateway("UNTRUSTED_ISSUER", _self_issued_root), "UNTRUSTED_ISSUER"),
@@ -300,6 +345,9 @@ SCENARIOS = [
     Scenario("full_rewrite_with_keys", "audit", "Whole workflow rebuilt with valid keys", _audit(_m_full_rewrite), "L3"),
     Scenario("unrecorded_delegation", "audit", "Valid delegation that was never recorded as issued", _unrecorded_delegation, "L2"),
     Scenario("resigned_delegation", "audit", "Delegation re-signed with changed content", _resigned_delegation, "L2"),
+    Scenario("unfinished_workflow", "audit", "Started, never finished, older than the age limit", _unfinished_workflow, "L2"),
+    Scenario("finish_receipt_deleted", "audit", "The final workflow_finished receipt removed", _finish_receipt_deleted, "L2"),
+    Scenario("receipts_after_finish", "audit", "Receipts appended after the workflow finished", _receipts_after_finish, "L2"),
 
     Scenario("unsealed_tail_deleted", "gap", "Receipts written after the last anchor are deleted", _unsealed_tail_deleted, None),
 ]

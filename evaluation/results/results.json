@@ -1,7 +1,7 @@
 {
   "meta": {
-    "timestamp_utc": "2026-12-24T07:55:06+00:00",
-    "commit": "ef5617d",
+    "timestamp_utc": "2026-12-28T10:03:10+00:00",
+    "commit": "bd05c84",
     "python": "3.12.10",
     "platform": "Windows-11-10.0.26200-SP0",
     "calls": 300,
@@ -9,10 +9,10 @@
     "chain": true
   },
   "summary": {
-    "scenario_count": 28,
+    "scenario_count": 33,
     "errors": [],
     "benign": {
-      "total": 3,
+      "total": 5,
       "false_alarms": 0
     },
     "gateway": {
@@ -20,10 +20,10 @@
       "blocked_and_logged": 13
     },
     "audit": {
-      "total": 11,
+      "total": 14,
       "L1": 3,
-      "L2": 8,
-      "L3": 11
+      "L2": 11,
+      "L3": 14
     },
     "known_gaps": {
       "total": 1,
@@ -67,6 +67,38 @@
       "name": "legitimate_denial",
       "category": "benign",
       "description": "A correctly denied request must not look like tampering",
+      "expected": null,
+      "detected": false,
+      "codes": [],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": []
+      },
+      "earliest_layer": null,
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "recorded_failed_run",
+      "category": "benign",
+      "description": "A workflow that failed and recorded its failure",
+      "expected": null,
+      "detected": false,
+      "codes": [],
+      "layers": {
+        "L1": [],
+        "L2": [],
+        "L3": []
+      },
+      "earliest_layer": null,
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "run_still_in_progress",
+      "category": "benign",
+      "description": "Started recently with no finish yet",
       "expected": null,
       "detected": false,
       "codes": [],
@@ -548,6 +580,74 @@
       "error": null
     },
     {
+      "name": "unfinished_workflow",
+      "category": "audit",
+      "description": "Started, never finished, older than the age limit",
+      "expected": "L2",
+      "detected": true,
+      "codes": [
+        "WORKFLOW_UNFINISHED"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [
+          "WORKFLOW_UNFINISHED"
+        ],
+        "L3": [
+          "WORKFLOW_UNFINISHED"
+        ]
+      },
+      "earliest_layer": "L2",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "finish_receipt_deleted",
+      "category": "audit",
+      "description": "The final workflow_finished receipt removed",
+      "expected": "L2",
+      "detected": true,
+      "codes": [
+        "ANCHORED_RECEIPTS_MISSING",
+        "SEALED_RECEIPTS_MISSING"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [
+          "SEALED_RECEIPTS_MISSING"
+        ],
+        "L3": [
+          "ANCHORED_RECEIPTS_MISSING",
+          "SEALED_RECEIPTS_MISSING"
+        ]
+      },
+      "earliest_layer": "L2",
+      "detail": "",
+      "error": null
+    },
+    {
+      "name": "receipts_after_finish",
+      "category": "audit",
+      "description": "Receipts appended after the workflow finished",
+      "expected": "L2",
+      "detected": true,
+      "codes": [
+        "RECEIPTS_AFTER_FINISH"
+      ],
+      "layers": {
+        "L1": [],
+        "L2": [
+          "RECEIPTS_AFTER_FINISH"
+        ],
+        "L3": [
+          "RECEIPTS_AFTER_FINISH"
+        ]
+      },
+      "earliest_layer": "L2",
+      "detail": "",
+      "error": null
+    },
+    {
       "name": "unsealed_tail_deleted",
       "category": "gap",
       "description": "Receipts written after the last anchor are deleted",
@@ -569,41 +669,41 @@
       "backend": "memory",
       "direct_tool": {
         "n": 300,
-        "mean_ms": 0.0013,
-        "p50_ms": 0.0009,
+        "mean_ms": 0.001,
+        "p50_ms": 0.0008,
         "p95_ms": 0.0023
       },
       "gateway": {
         "n": 300,
-        "mean_ms": 0.4662,
-        "p50_ms": 0.4193,
-        "p95_ms": 0.7403
+        "mean_ms": 0.3955,
+        "p50_ms": 0.3327,
+        "p95_ms": 0.6952
       }
     },
     "scaling": [
       {
         "receipts": 99,
-        "seal_ms": 1.672,
-        "verify_ms": 22.05,
-        "proof_ms": 2.602,
+        "seal_ms": 1.0,
+        "verify_ms": 14.053,
+        "proof_ms": 1.889,
         "proof_steps": 7,
         "bytes_per_receipt": 810,
         "findings": 0
       },
       {
         "receipts": 499,
-        "seal_ms": 7.147,
-        "verify_ms": 92.307,
-        "proof_ms": 11.814,
+        "seal_ms": 5.649,
+        "verify_ms": 101.303,
+        "proof_ms": 22.906,
         "proof_steps": 9,
         "bytes_per_receipt": 810,
         "findings": 0
       },
       {
         "receipts": 999,
-        "seal_ms": 12.487,
-        "verify_ms": 183.559,
-        "proof_ms": 23.522,
+        "seal_ms": 9.597,
+        "verify_ms": 142.389,
+        "proof_ms": 18.954,
         "proof_steps": 10,
         "bytes_per_receipt": 810,
         "findings": 0
@@ -613,29 +713,29 @@
       "backend": "postgres",
       "direct_tool": {
         "n": 100,
-        "mean_ms": 0.0064,
-        "p50_ms": 0.0076,
-        "p95_ms": 0.0095
+        "mean_ms": 0.0042,
+        "p50_ms": 0.0038,
+        "p95_ms": 0.0068
       },
       "gateway": {
         "n": 100,
-        "mean_ms": 129.7965,
-        "p50_ms": 143.5321,
-        "p95_ms": 166.4249
+        "mean_ms": 100.6392,
+        "p50_ms": 95.5377,
+        "p95_ms": 128.6426
       }
     },
     "anchor_latency": {
       "anchor_write": {
         "n": 5,
-        "mean_ms": 1775.3113,
-        "p50_ms": 1928.2712,
-        "p95_ms": 1937.9404
+        "mean_ms": 1680.8097,
+        "p50_ms": 1951.216,
+        "p95_ms": 1981.6641
       },
       "anchor_read": {
         "n": 5,
-        "mean_ms": 64.0714,
-        "p50_ms": 64.3798,
-        "p95_ms": 70.3307
+        "mean_ms": 32.4695,
+        "p50_ms": 32.6513,
+        "p95_ms": 46.773
       }
     }
   }

@@ -20,7 +20,7 @@ def test_no_scenario_errors(summary):
 
 
 def test_no_false_alarms_on_benign_workflows(summary):
-    assert summary["benign"]["total"] == 3
+    assert summary["benign"]["total"] == 5
     assert summary["benign"]["false_alarms"] == 0
 
 
