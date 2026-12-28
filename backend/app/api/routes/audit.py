@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
-
+from audit.lifecycle import lifecycle_summary
 from audit.anchor_verify import unanchored_batches, verify_anchors
 from audit.batches import batch_store
 from audit.receipts import audit_log, verify_chain
@@ -79,6 +79,7 @@ def _report(workflow_id: str, receipts: list[dict], ctx: dict) -> dict:
         "anchored_through_seq": anchors[-1]["last_seq"] if anchors else 0,
         "unanchored_batches": unanchored_batches(batches, anchors),
         "valid": not findings,
+        "lifecycle": lifecycle_summary(receipts),
         "findings": findings,
         "layers": {"L1": _codes(l1), "L2": _codes(l2), "L3": _codes(findings)},
     }

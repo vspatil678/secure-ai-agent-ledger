@@ -36,14 +36,18 @@ describe('Dashboard', () => {
       };
     }
 
-    function loadWorkflow(workflowId: string, receipts: Receipt[]): void {
+    function loadWorkflow(
+      workflowId: string, receipts: Receipt[], lifecycle?: VerifyReport['lifecycle'],
+    ): void {
       const root = fixture.nativeElement as HTMLElement;
       const input = root.querySelector<HTMLInputElement>('input[aria-label="Workflow ID"]')!;
       input.value = workflowId;
       input.dispatchEvent(new Event('input'));
       root.querySelector('form.inline')!.dispatchEvent(new Event('submit', { cancelable: true }));
       http.expectOne(`${API_BASE}/audit/${workflowId}/receipts`).flush({ workflow_id: workflowId, receipts });
-      http.expectOne(`${API_BASE}/audit/${workflowId}/verify`).flush(report(workflowId, receipts.length));
+      http.expectOne(`${API_BASE}/audit/${workflowId}/verify`).flush({
+        ...report(workflowId, receipts.length), lifecycle,
+      });
       http.expectOne(`${API_BASE}/audit/${workflowId}/batches`).flush({ workflow_id: workflowId, batches: [] });
       fixture.detectChanges();
     }
@@ -98,6 +102,36 @@ describe('Dashboard', () => {
 
       loadWorkflow('wf-empty', []);
       expect(fixture.nativeElement.textContent).not.toContain('No initiator is recorded');
+    });
+
+    it('shows lifecycle status after the initiator hint when it is tracked', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      const start = { ...issued, event_type: 'workflow_started', initiated_by: 'operator-1' };
+      const cases: { lifecycle: NonNullable<VerifyReport['lifecycle']>; message: string }[] = [
+        { lifecycle: { state: 'finished', status: 'completed' }, message: 'Workflow finished with status completed.' },
+        { lifecycle: { state: 'in_progress', status: '' }, message: 'No finish receipt yet. The workflow may still be running.' },
+        { lifecycle: { state: 'unfinished', status: '' }, message: 'This workflow started but never recorded a finish.' },
+      ];
+
+      for (const { lifecycle, message } of cases) {
+        loadWorkflow('wf-1', [start], lifecycle);
+        const hint = (fixture.nativeElement as HTMLElement).querySelector('.stats')?.nextElementSibling;
+        expect(hint?.textContent).toContain('Started by operator-1');
+        expect(hint?.nextElementSibling?.textContent).toContain(message);
+      }
+    });
+
+    it('does not show lifecycle status for untracked or older reports', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      for (const lifecycle of [undefined, { state: 'not_tracked', status: '' } as const]) {
+        loadWorkflow('wf-1', [issued], lifecycle);
+        const text = fixture.nativeElement.textContent;
+        expect(text).not.toContain('Workflow finished with status');
+        expect(text).not.toContain('No finish receipt yet');
+        expect(text).not.toContain('never recorded a finish');
+      }
     });
 
     it('only offers task execution to operators and revocation to admins', () => {

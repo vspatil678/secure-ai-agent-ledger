@@ -27,6 +27,7 @@ export interface Receipt {
   selection_status?: string;
   proposed_count?: number;
   target_agent?: string
+  error_type?: string;
 }
 
 export interface Batch {
@@ -69,6 +70,7 @@ export interface VerifyReport {
   valid: boolean;
   findings: Finding[];
   layers: LayerFindings;
+  lifecycle?: { state: 'not_tracked' | 'in_progress' | 'finished' | 'unfinished'; status: string };
 }
 
 export interface ProofStep {

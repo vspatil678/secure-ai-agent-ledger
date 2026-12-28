@@ -1,7 +1,7 @@
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException
-
+from audit.lifecycle import LIFECYCLE_VERSION
 from agents.orchestration.graph import create_agent_graph
 from audit.batches import batch_store
 from audit.receipts import audit_log
@@ -33,6 +33,7 @@ def execute_agent(request: AgentRequest, user: User = Depends(require_operator))
                 "initiator_role": user.role,
                 "prompt_hash": sha256_hex(request.prompt.encode("utf-8")),
                 "prompt_chars": len(request.prompt),
+                "lifecycle_version": LIFECYCLE_VERSION,
                 **llm_identity(settings),
             },
         )
@@ -53,11 +54,39 @@ def execute_agent(request: AgentRequest, user: User = Depends(require_operator))
         "sub_delegations": [],
     }
 
-    result = workflow.invoke(initial_state)
+    try:
+        result = workflow.invoke(initial_state)
+        status = "completed" if result.get("execution_status") == "completed" else "failed"
+        error_type = ""
+    except Exception as exc:
+        # Only the exception class name is recorded, never its message.
+        result, status, error_type = None, "failed", type(exc).__name__
+
+    try:
+        audit_log.append(
+            workflow_id,
+            "workflow_finished",
+            {"status": status, "error_type": error_type},
+        )
+    except Exception:
+        raise HTTPException(
+            status_code=503,
+            detail=(
+                "The task ran, but its completion could not be recorded. "
+                f"Workflow {workflow_id} will show as unfinished."
+            ),
+        ) from None
+
     batch_store.seal(workflow_id)
     anchor_result = anchor_workflow_safely(
         get_anchor_client(), workflow_id, batch_store.get_batches(workflow_id)
     )
+
+    if result is None:
+        raise HTTPException(
+            status_code=500,
+            detail=f"The task failed. Workflow {workflow_id} records the failure.",
+        )
 
     return AgentResponse(
         workflow_id=workflow_id,

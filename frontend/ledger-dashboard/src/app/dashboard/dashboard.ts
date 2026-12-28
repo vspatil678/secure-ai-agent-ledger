@@ -309,6 +309,8 @@ export class Dashboard {
         return `${r.agent_id ?? '?'} proposed ${r.proposed_count ?? 0} delegation(s) (${r.selection_status ?? '?'})`;
       case 'delegation_refused':
         return `${r.issuer_id ?? '?'} was refused delegating to ${r.target_agent ?? '?'}: ${r.reason_code ?? '?'}`;
+      case 'workflow_finished':
+        return `finished: ${r.status ?? '?'}${r.error_type ? ` (${r.error_type})` : ''}`;
       default:
         return '';
     }

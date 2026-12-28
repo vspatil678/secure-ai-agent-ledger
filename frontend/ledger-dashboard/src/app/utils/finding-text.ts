@@ -21,6 +21,11 @@ const TEXT: Record<string, string> = {
   ANCHORED_RECEIPTS_MISSING: 'Receipts committed on-chain are no longer present locally.',
   ANCHORED_ROOT_MISMATCH: 'The local receipts do not reproduce the root stored on-chain.',
   ANCHOR_CHECK_UNAVAILABLE: 'The chain could not be reached, so the on-chain check did not run.',
+  WORKFLOW_UNFINISHED: 'The workflow started but never recorded a finish, so it crashed, was stopped, or its final receipt was removed.',
+  DUPLICATE_WORKFLOW_START: 'The workflow recorded more than one start.',
+  DUPLICATE_WORKFLOW_FINISH: 'The workflow recorded more than one finish.',
+  RECEIPTS_AFTER_FINISH: 'Receipts were written after the workflow recorded its finish.',
+  START_TIMESTAMP_INVALID: 'The workflow start has an unreadable timestamp, so its age cannot be checked.',
 };
 
 export function explainFinding(code: string): string {

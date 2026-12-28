@@ -84,6 +84,17 @@
       } @else if (rep.receipt_count > 0 && !isSystemChain()) {
         <p class="hint warn">No initiator is recorded for this workflow.</p>
       }
+      @switch (rep.lifecycle?.state) {
+        @case ('finished') {
+          <p class="hint">Workflow finished with status <strong>{{ rep.lifecycle?.status }}</strong>.</p>
+        }
+        @case ('in_progress') {
+          <p class="hint warn">No finish receipt yet. The workflow may still be running.</p>
+        }
+        @case ('unfinished') {
+          <p class="hint warn">This workflow started but never recorded a finish.</p>
+        }
+      }
       @if (rep.unsealed_receipts > 0) {
         <p class="hint warn">{{ rep.unsealed_receipts }} receipt(s) are not sealed into a batch yet, so no commitment covers them.</p>
       }
