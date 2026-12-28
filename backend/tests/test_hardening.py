@@ -4,6 +4,7 @@ from agents.models.delegation import DelegationRecord
 from audit.receipts import AuditLog, verify_chain
 from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
+from authorization.issuance import record_issuance
 from authorization.revocation import RevocationList
 from gateway.models import ToolRequest
 from gateway.secure_gateway import ToolGateway
@@ -91,7 +92,9 @@ def test_clock_after_expiry_denied():
 def test_revoked_delegation_denied():
     revocations = RevocationList()
     delegation = sign(make_delegation())
-    gateway = ToolGateway(audit_log=AuditLog(), revocations=revocations)
+    log = AuditLog()
+    record_issuance(delegation, log)
+    gateway = ToolGateway(audit_log=log, revocations=revocations)
 
     assert gateway.execute(make_request(delegation)).status == "executed"
     revocations.revoke(delegation["delegation_id"])
@@ -101,9 +104,11 @@ def test_revoked_delegation_denied():
 
 def test_revocation_is_scoped_to_one_delegation():
     revocations = RevocationList()
-    gateway = ToolGateway(audit_log=AuditLog(), revocations=revocations)
+    log = AuditLog()
+    gateway = ToolGateway(audit_log=log, revocations=revocations)
     d1 = sign(make_delegation())
     d2 = sign(make_delegation())
+    record_issuance(d2, log)
 
     revocations.revoke(d1["delegation_id"])
 
@@ -112,8 +117,10 @@ def test_revocation_is_scoped_to_one_delegation():
 
 
 def test_replayed_request_denied():
-    gateway = new_gateway()
     request = make_request(sign(make_delegation()))
+    log = AuditLog()
+    record_issuance(request.delegation, log)
+    gateway = ToolGateway(audit_log=log)
 
     assert gateway.execute(request).status == "executed"
     assert gateway.execute(request).reason_code == "REPLAYED_REQUEST"
@@ -126,8 +133,10 @@ def test_shared_seen_store_denies_replay_across_gateways():
 
     store = FalseySeenStore()
     request = make_request(sign(make_delegation()))
-    first = new_gateway(seen_store=store)
-    second = new_gateway(seen_store=store)
+    log = AuditLog()
+    record_issuance(request.delegation, log)
+    first = ToolGateway(audit_log=log, seen_store=store)
+    second = ToolGateway(audit_log=log, seen_store=store)
 
     assert first.execute(request).status == "executed"
     assert second.execute(request).reason_code == "REPLAYED_REQUEST"
@@ -137,14 +146,18 @@ def test_seen_store_defaults_to_factory(monkeypatch):
     store = InMemorySeenStore()
     monkeypatch.setattr("gateway.secure_gateway.seen_requests_backend", lambda: store)
     request = make_request(sign(make_delegation()))
+    log = AuditLog()
+    record_issuance(request.delegation, log)
 
-    assert new_gateway().execute(request).status == "executed"
-    assert new_gateway().execute(request).reason_code == "REPLAYED_REQUEST"
+    assert ToolGateway(audit_log=log).execute(request).status == "executed"
+    assert ToolGateway(audit_log=log).execute(request).reason_code == "REPLAYED_REQUEST"
 
 
 def test_distinct_requests_both_execute():
-    gateway = new_gateway()
     delegation = sign(make_delegation())
+    log = AuditLog()
+    record_issuance(delegation, log)
+    gateway = ToolGateway(audit_log=log)
 
     assert gateway.execute(make_request(delegation)).status == "executed"
     assert gateway.execute(make_request(delegation)).status == "executed"
@@ -154,11 +167,12 @@ def test_replay_attempt_is_audited():
     log = AuditLog()
     gateway = ToolGateway(audit_log=log, revocations=RevocationList())
     request = make_request(sign(make_delegation()))
+    record_issuance(request.delegation, log)
 
     gateway.execute(request)
     gateway.execute(request)
 
     receipts = log.get_workflow("wf-h")
-    assert len(receipts) == 4
-    assert receipts[3]["reason_code"] == "REPLAYED_REQUEST"
+    assert len(receipts) == 5
+    assert receipts[-1]["reason_code"] == "REPLAYED_REQUEST"
     assert verify_chain(receipts) == []

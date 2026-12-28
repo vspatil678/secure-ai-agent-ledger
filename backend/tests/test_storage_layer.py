@@ -4,6 +4,7 @@ from agents.models.delegation import DelegationRecord
 from audit.receipts import AuditLog
 from authorization.delegation_signing import sign_delegation
 from authorization.identity import AgentKeyRegistry, key_registry
+from authorization.issuance import record_issuance
 from authorization.revocation import RevocationList
 from gateway.models import ToolRequest
 from gateway.secure_gateway import ToolGateway
@@ -99,7 +100,9 @@ def test_replay_store_failure_blocks_execution():
         registry=registry, audit_log=log,
         revocations=RevocationList(), seen_store=BrokenSeen(),
     )
-    result = gateway.execute(_request())
+    request = _request()
+    record_issuance(request.delegation, log)
+    result = gateway.execute(request)
     assert result.reason_code == "AUTHORIZATION_UNAVAILABLE"
     assert result.status == "error"
     assert calls == []

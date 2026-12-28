@@ -1,10 +1,48 @@
-from audit.receipts import AuditLog, audit_log as default_audit_log
+from audit.receipts import (
+    AUDIT_SIGNER_ID,
+    AuditLog,
+    audit_log as default_audit_log,
+    compute_event_hash,
+)
 from authorization.chain import issue_child_delegation
-from authorization.crypto import record_hash
+from authorization.crypto import canonical_bytes, record_hash
+from authorization.identity import key_registry
 
 
 class DelegationRecordingError(Exception):
     """Raised when a delegation issuance cannot be written to the audit log."""
+
+
+def validate_recorded_issuance(
+    chain: list[dict], receipts: list[dict], before_sequence: int
+) -> str | None:
+    """Require one authentic issuance receipt matching each delegation."""
+    for delegation in chain:
+        matches = [
+            receipt for receipt in receipts
+            if receipt.get("event_type") == "delegation_issued"
+            and receipt.get("delegation_id") == delegation.get("delegation_id")
+            and isinstance(receipt.get("sequence_no"), int)
+            and receipt["sequence_no"] < before_sequence
+        ]
+        if not matches:
+            return "UNRECORDED_DELEGATION"
+        if len(matches) != 1:
+            return "DUPLICATE_DELEGATION_ISSUANCE"
+        receipt = matches[0]
+        signed = {key: value for key, value in receipt.items() if key != "signature"}
+        if (
+            receipt.get("workflow_id") != delegation.get("workflow_id")
+            or receipt.get("signer_id") != AUDIT_SIGNER_ID
+            or receipt.get("event_hash") != compute_event_hash(receipt)
+            or not key_registry.verify(
+                AUDIT_SIGNER_ID, canonical_bytes(signed), receipt.get("signature", "")
+            )
+        ):
+            return "INVALID_ISSUANCE_RECEIPT"
+        if receipt.get("delegation_hash") != record_hash(delegation):
+            return "DELEGATION_HASH_MISMATCH"
+    return None
 
 
 def record_issuance(delegation: dict, audit: AuditLog | None = None) -> dict:

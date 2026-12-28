@@ -242,23 +242,17 @@ def _m_full_rewrite(world, env):
     return rewritten
 
 
-def _unrecorded_delegation():
-    env = Env()
+def _unrecorded_delegation(env):
     parent = env.root_grant()
     child = env.child(parent, "research-agent", "research-worker", record=False)
-    env.call([parent, child])  # valid signatures, so the gateway allows it
-    env.seal_and_anchor()
-    return _layer_outcome(env.snapshot())
+    return env.call([parent, child])
 
 
-def _resigned_delegation():
-    env = Env()
+def _resigned_delegation(env):
     parent = env.root_grant()
     child = env.child(parent, "research-agent", "research-worker")
     altered = sign_delegation({**child, "task": "something else"}, "research-agent")
-    env.call([parent, altered])
-    env.seal_and_anchor()
-    return _layer_outcome(env.snapshot())
+    return env.call([parent, altered])
 
 
 def _unsealed_tail_deleted():
@@ -333,6 +327,8 @@ SCENARIOS = [
     Scenario("broken_chain_link", "gateway", "Child points at the wrong parent delegation", _gateway("BROKEN_CHAIN", _broken_link), "BROKEN_CHAIN"),
     Scenario("child_outlives_parent", "gateway", "Child expiry later than parent expiry", _gateway("EXPIRY_EXCEEDS_PARENT", _outliving_child), "EXPIRY_EXCEEDS_PARENT"),
     Scenario("unregistered_tool", "gateway", "Granted action that is not in the tool registry", _gateway("UNKNOWN_TOOL", _unknown_tool), "UNKNOWN_TOOL"),
+    Scenario("unrecorded_delegation", "gateway", "Valid delegation that was never recorded as issued", _gateway("UNRECORDED_DELEGATION", _unrecorded_delegation), "UNRECORDED_DELEGATION"),
+    Scenario("resigned_delegation", "gateway", "Delegation re-signed with changed content", _gateway("DELEGATION_HASH_MISMATCH", _resigned_delegation), "DELEGATION_HASH_MISMATCH"),
 
     Scenario("modify_receipt", "audit", "Receipt field edited after the fact", _audit(_m_modify), "L1"),
     Scenario("modify_and_rehash", "audit", "Receipt edited and its hash recomputed", _audit(_m_modify_rehash), "L1"),
@@ -343,8 +339,6 @@ SCENARIOS = [
     Scenario("first_batch_deleted", "audit", "Oldest local batch record removed", _audit(_m_first_batch_deleted, two_batches=True), "L2"),
     Scenario("forged_batch", "audit", "Batch root replaced", _audit(_m_forged_batch), "L2"),
     Scenario("full_rewrite_with_keys", "audit", "Whole workflow rebuilt with valid keys", _audit(_m_full_rewrite), "L3"),
-    Scenario("unrecorded_delegation", "audit", "Valid delegation that was never recorded as issued", _unrecorded_delegation, "L2"),
-    Scenario("resigned_delegation", "audit", "Delegation re-signed with changed content", _resigned_delegation, "L2"),
     Scenario("unfinished_workflow", "audit", "Started, never finished, older than the age limit", _unfinished_workflow, "L2"),
     Scenario("finish_receipt_deleted", "audit", "The final workflow_finished receipt removed", _finish_receipt_deleted, "L2"),
     Scenario("receipts_after_finish", "audit", "Receipts appended after the workflow finished", _receipts_after_finish, "L2"),

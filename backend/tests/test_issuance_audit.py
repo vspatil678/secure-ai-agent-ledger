@@ -1,10 +1,12 @@
+import pytest
+
 import agents.analysis_agent.agent as analysis_mod
 import agents.research_agent.agent as research_mod
 import agents.root_agent.agent as root_mod
 from agents.models.delegation import DelegationRecord
 from agents.orchestration.graph import create_agent_graph
 from audit.coverage import verify_delegation_coverage
-from audit.receipts import AuditLog, audit_log, verify_chain
+from audit.receipts import AuditLog, audit_log, compute_event_hash, verify_chain
 from authorization.chain import issue_child_delegation
 from authorization.crypto import record_hash
 from authorization.delegation_signing import sign_delegation
@@ -13,10 +15,12 @@ from authorization.issuance import (
     DelegationRecordingError,
     issue_and_record_child,
     record_issuance,
+    validate_recorded_issuance,
 )
 from authorization.revocation import RevocationList
 from gateway.models import ToolRequest
 from gateway.secure_gateway import ToolGateway
+from gateway.tools import ToolRegistry
 
 for _agent in ("root-agent", "research-agent", "research-worker"):
     key_registry.register(_agent)
@@ -109,21 +113,23 @@ def test_fully_recorded_chain_has_no_findings():
     assert verify_delegation_coverage(receipts) == []
 
 
-def test_unrecorded_delegation_is_flagged():
-    # Valid signatures, but the child was never recorded as issued
-    # (for example, a compromised sub-agent key).
+def test_unrecorded_delegation_is_blocked():
     log = AuditLog()
     parent = root_grant()
     record_issuance(parent, log)
     child = issue_child_delegation(
         parent, "research-agent", "research-worker", "t", ["text.word_count"]
     )
-    gateway = ToolGateway(audit_log=log, revocations=RevocationList())
+    calls = []
+    registry = ToolRegistry()
+    registry.register("text.word_count", lambda args: calls.append(args) or {})
+    gateway = ToolGateway(registry=registry, audit_log=log, revocations=RevocationList())
 
-    assert call(gateway, [parent, child]).status == "executed"
-    findings = verify_delegation_coverage(log.get_workflow(WF))
-    assert codes(findings) == {"UNRECORDED_DELEGATION"}
-    assert findings[0]["delegation_id"] == child["delegation_id"]
+    result = call(gateway, [parent, child])
+    assert (result.status, result.reason_code) == ("denied", "UNRECORDED_DELEGATION")
+    assert calls == []
+    assert log.get_workflow(WF)[-1]["reason_code"] == "UNRECORDED_DELEGATION"
+    assert verify_delegation_coverage(log.get_workflow(WF)) == []
 
 
 def test_denied_request_with_unrecorded_delegation_not_flagged():
@@ -146,7 +152,7 @@ def test_denied_request_with_unrecorded_delegation_not_flagged():
     assert verify_delegation_coverage(log.get_workflow(WF)) == []
 
 
-def test_resigned_delegation_hash_mismatch_flagged():
+def test_resigned_delegation_hash_mismatch_blocked():
     log = AuditLog()
     parent = root_grant()
     record_issuance(parent, log)
@@ -156,10 +162,103 @@ def test_resigned_delegation_hash_mismatch_flagged():
     altered = sign_delegation({**child, "task": "something else"}, "research-agent")
     gateway = ToolGateway(audit_log=log, revocations=RevocationList())
 
-    assert call(gateway, [parent, altered]).status == "executed"
-    assert "DELEGATION_HASH_MISMATCH" in codes(
-        verify_delegation_coverage(log.get_workflow(WF))
+    result = call(gateway, [parent, altered])
+    assert (result.status, result.reason_code) == ("denied", "DELEGATION_HASH_MISMATCH")
+    assert log.get_workflow(WF)[-1]["reason_code"] == "DELEGATION_HASH_MISMATCH"
+
+
+def test_duplicate_issuance_blocks_execution():
+    log = AuditLog()
+    parent = root_grant()
+    record_issuance(parent, log)
+    record_issuance(parent, log)
+
+    result = call(ToolGateway(audit_log=log), [parent])
+    assert (result.status, result.reason_code) == ("denied", "DUPLICATE_DELEGATION_ISSUANCE")
+
+
+def test_invalid_issuance_receipt_blocks_execution():
+    class TamperedReadLog(AuditLog):
+        def get_workflow(self, workflow_id):
+            receipts = super().get_workflow(workflow_id)
+            receipts[0]["delegation_hash"] = "tampered"
+            receipts[0]["event_hash"] = compute_event_hash(receipts[0])
+            return receipts
+
+    log = TamperedReadLog()
+    parent = root_grant()
+    record_issuance(parent, log)
+
+    result = call(ToolGateway(audit_log=log), [parent])
+    assert (result.status, result.reason_code) == ("denied", "INVALID_ISSUANCE_RECEIPT")
+
+
+def test_issuance_store_failure_blocks_execution():
+    class UnavailableReadLog(AuditLog):
+        def get_workflow(self, workflow_id):
+            raise RuntimeError("store unavailable")
+
+    log = UnavailableReadLog()
+    parent = root_grant()
+    record_issuance(parent, log)
+
+    result = call(ToolGateway(audit_log=log), [parent])
+    assert (result.status, result.reason_code) == ("error", "AUTHORIZATION_UNAVAILABLE")
+
+
+def test_unrecorded_request_can_be_retried_after_issuance():
+    log = AuditLog()
+    parent = root_grant()
+    request = ToolRequest(
+        workflow_id=WF,
+        agent_id=parent["agent_id"],
+        delegation=parent,
+        action="text.word_count",
+        arguments={"text": "a b c"},
     )
+    gateway = ToolGateway(audit_log=log)
+
+    assert gateway.execute(request).reason_code == "UNRECORDED_DELEGATION"
+    record_issuance(parent, log)
+    assert gateway.execute(request).status == "executed"
+
+
+def test_issuance_after_intent_does_not_authorize_that_intent():
+    log = AuditLog()
+    parent = root_grant()
+    intent = log.append(WF, "intent", {})
+    record_issuance(parent, log)
+
+    assert validate_recorded_issuance(
+        [parent], log.get_workflow(WF), intent["sequence_no"]
+    ) == "UNRECORDED_DELEGATION"
+
+
+@pytest.mark.parametrize(
+    ("record_child", "expected"),
+    [(False, "UNRECORDED_DELEGATION"), (True, "DELEGATION_HASH_MISMATCH")],
+)
+def test_verifier_flags_historical_executed_delegation(record_child, expected):
+    log = AuditLog()
+    parent = root_grant()
+    record_issuance(parent, log)
+    child = issue_child_delegation(
+        parent, "research-agent", "research-worker", "t", ["text.word_count"]
+    )
+    if record_child:
+        record_issuance(child, log)
+        child = sign_delegation({**child, "task": "changed"}, "research-agent")
+    intent = log.append(
+        WF,
+        "intent",
+        {
+            "delegation_chain_ids": [parent["delegation_id"], child["delegation_id"]],
+            "delegation_chain_hashes": [record_hash(parent), record_hash(child)],
+        },
+    )
+    log.append(WF, "outcome", {"intent_event_id": intent["event_id"], "status": "executed"})
+
+    assert expected in codes(verify_delegation_coverage(log.get_workflow(WF)))
 
 
 def test_workflow_records_sub_delegation(monkeypatch):

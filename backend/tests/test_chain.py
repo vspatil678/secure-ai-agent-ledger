@@ -7,6 +7,7 @@ from audit.receipts import AuditLog
 from authorization.chain import issue_child_delegation, parse_expiry
 from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
+from authorization.issuance import record_issuance
 from authorization.revocation import RevocationList
 from gateway.models import ToolRequest
 from gateway.secure_gateway import ToolGateway
@@ -66,7 +67,10 @@ def test_valid_two_link_chain_executes():
     child = issue_child_delegation(
         parent, "research-agent", "sub-agent-1", "count", ["text.word_count"]
     )
-    result = new_gateway().execute(make_request([parent, child]))
+    log = AuditLog()
+    for delegation in (parent, child):
+        record_issuance(delegation, log)
+    result = ToolGateway(audit_log=log).execute(make_request([parent, child]))
     assert result.status == "executed"
     assert result.output == {"word_count": 4}
 
@@ -75,7 +79,10 @@ def test_chain_at_max_depth_executes():
     d1 = root_grant()
     d2 = issue_child_delegation(d1, "research-agent", "sub-agent-1", "t", ["text.word_count"])
     d3 = issue_child_delegation(d2, "sub-agent-1", "sub-agent-2", "t", ["text.word_count"])
-    assert new_gateway().execute(make_request([d1, d2, d3])).status == "executed"
+    log = AuditLog()
+    for delegation in (d1, d2, d3):
+        record_issuance(delegation, log)
+    assert ToolGateway(audit_log=log).execute(make_request([d1, d2, d3])).status == "executed"
 
 
 def test_chain_over_max_depth_denied():
@@ -172,11 +179,14 @@ def test_leaf_permissions_are_enforced():
 
 def test_revoking_parent_revokes_child():
     revocations = RevocationList()
-    gateway = ToolGateway(audit_log=AuditLog(), revocations=revocations)
+    log = AuditLog()
+    gateway = ToolGateway(audit_log=log, revocations=revocations)
     parent = root_grant()
     child = issue_child_delegation(
         parent, "research-agent", "sub-agent-1", "t", ["text.word_count"]
     )
+    for delegation in (parent, child):
+        record_issuance(delegation, log)
 
     assert gateway.execute(make_request([parent, child])).status == "executed"
     revocations.revoke(parent["delegation_id"])

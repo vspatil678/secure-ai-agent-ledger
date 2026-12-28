@@ -5,7 +5,7 @@ from typing import Callable
 from authorization.crypto import canonical_bytes, record_hash, sha256_hex
 from audit.receipts import AuditLog, audit_log as default_audit_log
 from authorization.chain import AuthorizationUnavailableError, validate_chain
-from authorization.crypto import canonical_bytes, sha256_hex
+from authorization.issuance import validate_recorded_issuance
 from authorization.revocation import RevocationList, revocation_list as default_revocations
 from gateway.models import ToolRequest, ToolResult
 from gateway.tools import ToolRegistry, default_registry
@@ -73,7 +73,7 @@ class ToolGateway:
             return ToolResult(status="error", reason_code="AUDIT_UNAVAILABLE")
 
         # 2. Authorize and run
-        result = self._authorize_and_run(request, delegation_id)
+        result = self._authorize_and_run(request, delegation_id, intent["sequence_no"])
 
         # 3. Outcome receipt
         try:
@@ -95,7 +95,9 @@ class ToolGateway:
 
         return result
 
-    def _authorize_and_run(self, request: ToolRequest, delegation_id: str) -> ToolResult:
+    def _authorize_and_run(
+        self, request: ToolRequest, delegation_id: str, intent_sequence: int
+    ) -> ToolResult:
         chain = [*request.delegation_chain, request.delegation]
 
         try:
@@ -116,6 +118,16 @@ class ToolGateway:
         # Effective permissions are the leaf's, which are a subset of every ancestor's.
         if request.action not in request.delegation.get("allowed_actions", []):
             return self._deny("ACTION_NOT_ALLOWED")
+
+        try:
+            denial = validate_recorded_issuance(
+                chain, self._audit.get_workflow(request.workflow_id), intent_sequence
+            )
+        except Exception:
+            logger.exception("Delegation issuance check unavailable")
+            return ToolResult(status="error", reason_code="AUTHORIZATION_UNAVAILABLE")
+        if denial:
+            return self._deny(denial)
 
         # Replay check comes after authorization, so unauthenticated callers
         # cannot fill the seen-set with junk IDs.

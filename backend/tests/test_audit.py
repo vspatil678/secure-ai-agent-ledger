@@ -8,6 +8,7 @@ from agents.orchestration.graph import create_agent_graph
 from audit.receipts import AuditLog, audit_log, compute_event_hash, verify_chain
 from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
+from authorization.issuance import record_issuance
 from gateway.models import ToolRequest
 from gateway.secure_gateway import ToolGateway
 from gateway.tools import ToolRegistry
@@ -40,19 +41,23 @@ def run_requests(n):
     log = AuditLog()
     gateway = ToolGateway(audit_log=log)
     for _ in range(n):
-        gateway.execute(make_request())
+        request = make_request()
+        record_issuance(request.delegation, log)
+        gateway.execute(request)
     return log, log.get_workflow("wf-a")
 
 
 def test_intent_and_outcome_recorded():
     log = AuditLog()
-    result = ToolGateway(audit_log=log).execute(make_request())
+    request = make_request()
+    record_issuance(request.delegation, log)
+    result = ToolGateway(audit_log=log).execute(request)
     receipts = log.get_workflow("wf-a")
 
     assert result.status == "executed"
-    assert [r["event_type"] for r in receipts] == ["intent", "outcome"]
-    assert [r["sequence_no"] for r in receipts] == [1, 2]
-    assert receipts[1]["intent_event_id"] == receipts[0]["event_id"]
+    assert [r["event_type"] for r in receipts] == ["delegation_issued", "intent", "outcome"]
+    assert [r["sequence_no"] for r in receipts] == [1, 2, 3]
+    assert receipts[2]["intent_event_id"] == receipts[1]["event_id"]
     assert verify_chain(receipts) == []
 
 
@@ -74,20 +79,20 @@ def test_raw_arguments_are_not_stored():
 
 def test_modified_receipt_detected():
     _, receipts = run_requests(1)
-    receipts[1]["status"] = "denied"
+    receipts[-1]["status"] = "denied"
     assert "HASH_MISMATCH" in codes(verify_chain(receipts))
 
 
 def test_modified_receipt_with_recomputed_hash_fails_signature():
     _, receipts = run_requests(1)
-    receipts[1]["status"] = "denied"
-    receipts[1]["event_hash"] = compute_event_hash(receipts[1])
+    receipts[-1]["status"] = "denied"
+    receipts[-1]["event_hash"] = compute_event_hash(receipts[-1])
     assert "SIGNATURE_INVALID" in codes(verify_chain(receipts))
 
 
 def test_deleted_receipt_detected():
     _, receipts = run_requests(3)
-    del receipts[3]  # outcome of the second request
+    del receipts[5]  # outcome of the second request
     found = codes(verify_chain(receipts))
     assert {"SEQUENCE_GAP", "CHAIN_BROKEN", "INTENT_WITHOUT_OUTCOME"} <= found
 
@@ -123,7 +128,7 @@ def test_tail_truncation_is_a_known_gap():
     # Closing this gap needs an external commitment of the chain head,
     # which is the job of the blockchain anchoring milestone.
     _, receipts = run_requests(2)
-    assert verify_chain(receipts[:2]) == []
+    assert verify_chain(receipts[:3]) == []
 
 
 def test_research_agent_calls_gateway(monkeypatch):

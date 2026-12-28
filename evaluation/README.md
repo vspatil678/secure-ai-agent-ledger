@@ -3,6 +3,9 @@
 This package contains a scenario/benchmark harness and separate model probes.
 Results are examples from particular runs, not guarantees of correctness or
 security.
+The current scenarios test unrecorded and changed delegations as gateway
+rejections. Older saved reports describe behavior at their recorded commit
+and should not be treated as results for the current code.
 
 ## File sequence
 

@@ -1,6 +1,7 @@
 from agents.models.delegation import DelegationRecord
 from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
+from authorization.issuance import record_issuance
 from gateway.models import ToolRequest
 from gateway.secure_gateway import ToolGateway
 from gateway.tools import ToolRegistry
@@ -37,7 +38,9 @@ def make_request(delegation, action="text.word_count", agent_id="research-agent"
 
 
 def test_valid_request_executes():
-    result = ToolGateway().execute(make_request(make_delegation()))
+    delegation = make_delegation()
+    record_issuance(delegation)
+    result = ToolGateway().execute(make_request(delegation))
     assert result.status == "executed"
     assert result.output == {"word_count": 4}
 
@@ -65,6 +68,7 @@ def test_action_not_allowed_denied():
 
 def test_unknown_tool_denied():
     delegation = make_delegation(actions=("tool.nonexistent",))
+    record_issuance(delegation)
     result = ToolGateway().execute(make_request(delegation, action="tool.nonexistent"))
     assert result.reason_code == "UNKNOWN_TOOL"
 
@@ -88,8 +92,10 @@ def test_untrusted_issuer_denied():
 
 
 def test_invalid_arguments_return_error():
+    delegation = make_delegation()
+    record_issuance(delegation)
     result = ToolGateway().execute(
-        make_request(make_delegation(), arguments={"text": 123})
+        make_request(delegation, arguments={"text": 123})
     )
     assert result.status == "error"
     assert result.reason_code == "INVALID_ARGUMENTS"
