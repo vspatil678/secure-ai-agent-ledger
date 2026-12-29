@@ -16,6 +16,31 @@ import { AuthService } from './auth.service';
             </span>
             <span>AI Agent Ledger <small>SECURITY WORKSPACE</small></span>
           </div>
+          <svg class="agent-illustration" viewBox="0 0 188 154" fill="none" aria-hidden="true">
+            <defs>
+              <g id="login-agent-icon" stroke="currentColor" stroke-width="1.35" stroke-linecap="round">
+                <rect x="-10" y="-6" width="20" height="13" rx="4" />
+                <path d="M0-6v-4.5M-3.3 3.6h6.6" />
+                <circle cy="-11.2" r="1.1" fill="currentColor" stroke="none" />
+                <circle cx="-4.3" cy="-.3" r="1.5" fill="currentColor" stroke="none" />
+                <circle cx="4.3" cy="-.3" r="1.5" fill="currentColor" stroke="none" />
+              </g>
+            </defs>
+            <rect x=".5" y=".5" width="187" height="153" rx="18" fill="#b7d2ff" fill-opacity=".05" stroke="#c0dcff" stroke-opacity=".17" />
+            <path d="M95 60v20L49 92M95 80l47 12" stroke="#a4c8f5" stroke-opacity=".47" />
+            <circle cx="95" cy="80" r="2" fill="#86dbe2" />
+            <circle cx="95" cy="40" r="20" fill="#365d96" fill-opacity=".82" stroke="#b1d2fa" stroke-opacity=".57" />
+            <circle cx="49" cy="105" r="20" fill="#255b78" fill-opacity=".86" stroke="#b1d2fa" stroke-opacity=".57" />
+            <circle cx="142" cy="105" r="20" fill="#344883" fill-opacity=".86" stroke="#b1d2fa" stroke-opacity=".57" />
+            <g color="#bddfff"><use href="#login-agent-icon" x="95" y="41" /></g>
+            <g color="#96e8e0"><use href="#login-agent-icon" x="49" y="106" /></g>
+            <g color="#becdff"><use href="#login-agent-icon" x="142" y="106" /></g>
+            <g fill="#bbd3f5" font-size="8" font-weight="700" text-anchor="middle">
+              <text x="95" y="74">ROOT</text>
+              <text x="49" y="137">RESEARCH</text>
+              <text x="142" y="137">ANALYSIS</text>
+            </g>
+          </svg>
           <div class="intro-content">
             <p class="eyebrow"><span></span> ACCOUNTABLE BY DESIGN</p>
             <p class="intro-heading">Clarity for every<br /><em>agent action.</em></p>
@@ -74,6 +99,7 @@ import { AuthService } from './auth.service';
     .brand small { display: block; margin-top: 3px; color: #aab9da; font-size: 9px; font-weight: 700; letter-spacing: .14em; }
     .brand-mark, .mobile-mark { display: grid; place-items: center; width: 42px; height: 42px; flex: 0 0 auto; border: 1px solid #ffffff38; border-radius: 13px; background: #ffffff16; color: #a7d8ff; }
     .brand-mark svg { width: 26px; height: 26px; }
+    .agent-illustration { position: absolute; top: 40px; right: 24px; width: min(188px, 30%); height: auto; pointer-events: none; }
     .intro-content { margin: auto 0; padding: 45px 0; }
     .eyebrow, .form-eyebrow { margin: 0 0 19px; color: #aabbe1; font-size: 10px; font-weight: 800; letter-spacing: .16em; }
     .eyebrow span { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #70dfc7; }
@@ -108,6 +134,7 @@ import { AuthService } from './auth.service';
     .access-note span { margin-right: 5px; color: #7893c3; }
     .page-footer { margin: 40px 0 0; color: #a0adbf; text-align: center; font-size: 9px; font-weight: 700; letter-spacing: .12em; }
     .page-footer span { margin: 0 5px; }
+    @media (max-width: 1040px) { .agent-illustration { display: none; } }
     @media (max-width: 760px) {
       .login-page { padding: 20px; }
       .login-layout { display: block; min-height: 0; max-width: 490px; border-radius: 18px; }

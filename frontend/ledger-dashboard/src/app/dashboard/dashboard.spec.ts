@@ -86,15 +86,36 @@ describe('Dashboard', () => {
       expect(root.textContent).not.toContain('No initiator is recorded');
     });
 
-    it('shows independent observation and warns when the chain was not checked', () => {
+    it('explains an unchecked independent anchor on hover even when the backend checked it', () => {
       auth.role.set('admin');
       fixture.detectChanges();
       loadWorkflow('wf-1', [issued], undefined, {
         independent_verification: 'checked', independent_observed_operations: 2,
-        independent_anchor_status: 'not_checked',
+        independent_anchor_status: 'not_checked', anchor_status: 'checked',
       });
       expect(fixture.nativeElement.textContent).toContain('Independent verifier checked 2 observed operation(s).');
-      expect(fixture.nativeElement.textContent).toContain('The independent verifier did not check the blockchain anchor.');
+      const warning = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('.warn[title]');
+      expect(warning?.textContent).toContain('The independent verifier did not check the blockchain anchor.');
+      expect(warning?.title).toContain('not that the anchor failed');
+      expect(warning?.title).toContain('VERIFIER_BESU_RPC_URL');
+      expect(warning?.title).toContain('VERIFIER_ANCHOR_CONTRACT_ADDRESS');
+      expect(warning?.title).toContain('restart it and refresh verification');
+    });
+
+    it('removes the anchor warning and tooltip after the independent check completes', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      loadWorkflow('wf-1', [issued], undefined, {
+        independent_verification: 'checked', independent_anchor_status: 'not_checked',
+      });
+      loadWorkflow('wf-1', [issued], undefined, {
+        independent_verification: 'checked', independent_anchor_status: 'checked',
+        independent_anchored_batches: 1,
+      });
+      const root = fixture.nativeElement as HTMLElement;
+      expect(root.textContent).toContain('Independent verifier checked 1 on-chain anchor(s).');
+      expect(root.textContent).not.toContain('The independent verifier did not check the blockchain anchor.');
+      expect(root.querySelector('.warn[title]')).toBeNull();
     });
 
     it('shows independent authority coverage without treating partial or unchecked as complete', () => {

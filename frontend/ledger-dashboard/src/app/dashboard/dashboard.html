@@ -166,7 +166,10 @@
         @if (rep.independent_anchor_status === 'checked') {
           <p class="hint">Independent verifier checked {{ rep.independent_anchored_batches }} on-chain anchor(s).</p>
         } @else {
-          <p class="hint warn">The independent verifier did not check the blockchain anchor.</p>
+          <p
+            class="hint warn"
+            title="The backend and independent verifier check anchors separately. This warning means the independent verifier skipped the blockchain check, not that the anchor failed. Set VERIFIER_BESU_RPC_URL and VERIFIER_ANCHOR_CONTRACT_ADDRESS in the independent verifier's environment, then restart it and refresh verification."
+          >The independent verifier did not check the blockchain anchor.</p>
         }
       } @else {
         <p class="hint warn">Independent verification was not checked.</p>

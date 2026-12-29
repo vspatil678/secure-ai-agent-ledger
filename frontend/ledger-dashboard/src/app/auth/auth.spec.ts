@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 
 import { authInterceptor } from './auth.interceptor';
 import { API_BASE, AuthService, Role } from './auth.service';
+import { Login } from './login';
 
 function setup() {
   TestBed.configureTestingModule({
@@ -37,6 +38,20 @@ describe('auth', () => {
     const { auth } = setup();
     expect(auth.isAuthenticated()).toBe(false);
     expect(auth.token).toBeNull();
+  });
+
+  describe('login illustration', () => {
+    it('shows the agent roles as a decorative graphic', () => {
+      TestBed.configureTestingModule({ imports: [Login], providers: [provideHttpClient()] });
+      const fixture = TestBed.createComponent(Login);
+      fixture.detectChanges();
+
+      const illustration = (fixture.nativeElement as HTMLElement).querySelector('.agent-illustration');
+      expect(illustration?.getAttribute('aria-hidden')).toBe('true');
+      expect(illustration?.textContent).toContain('ROOT');
+      expect(illustration?.textContent).toContain('RESEARCH');
+      expect(illustration?.textContent).toContain('ANALYSIS');
+    });
   });
 
   it('signs in with the role from the server and never persists the token', () => {
