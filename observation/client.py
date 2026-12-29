@@ -144,10 +144,19 @@ class CheckpointClient:
         self._url, self._token, self._transport = url.rstrip("/"), token, transport
 
     def record(self, receipt: dict) -> None:
+        self._confirm(receipt, "/checkpoints", "receipt_checkpoint")
+
+    def confirm_head(self, receipt: dict) -> None:
+        self._confirm(
+            {key: receipt[key] for key in ("workflow_id", "sequence_no", "event_hash")},
+            "/checkpoints/head", "checkpoint_head",
+        )
+
+    def _confirm(self, receipt: dict, path: str, phase: str) -> None:
         try:
             with httpx.Client(timeout=15, transport=self._transport) as client:
                 response = client.post(
-                    f"{self._url}/checkpoints",
+                    f"{self._url}{path}",
                     headers={"Authorization": f"Bearer {self._token}"},
                     json=receipt,
                 )
@@ -155,7 +164,7 @@ class CheckpointClient:
                 checkpoint = response.json()
             if (
                 not self._verifier.verify(checkpoint)
-                or checkpoint.get("phase") != "receipt_checkpoint"
+                or checkpoint.get("phase") != phase
                 or any(checkpoint.get(k) != receipt.get(k) for k in ("workflow_id", "sequence_no", "event_hash"))
             ):
                 raise ObserverError("Checkpoint acknowledgement is invalid")

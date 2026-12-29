@@ -1,0 +1,15 @@
+:host { display: block; margin: 1.25rem 0; color: #20304c; }
+section { background: white; border: 1px solid #dfe5ef; border-radius: 16px; padding: 1.5rem; }
+.heading, .actions { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.heading { justify-content: space-between; }
+h2 { font-size: 1.1rem; margin: 0; }
+p { font-size: .875rem; line-height: 1.6; overflow-wrap: anywhere; }
+article { border-top: 1px solid #dfe5ef; padding: 1rem 0; }
+button { font: inherit; background: #f3f5fa; color: inherit; border: 1px solid #cbd5e1; border-radius: 8px; padding: .5rem .75rem; cursor: pointer; }
+button:disabled { opacity: .6; cursor: not-allowed; }
+.choice { display: inline-flex; align-items: center; gap: .5rem; font-size: .875rem; }
+.choice input { width: auto; }
+.actions { margin-top: .75rem; }
+.content { white-space: pre-wrap; }
+[role="alert"] { color: #b91c1c; }
+summary { cursor: pointer; }

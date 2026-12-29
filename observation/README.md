@@ -19,6 +19,10 @@ observed tool responses; a model that exceeds the limit has an unknown outcome.
 Optional independently stored receipt checkpoints are described in the
 [verifier guide](../verification/README.md); they require additional
 configuration and do not enforce an agent network boundary.
+The checkpoint writer can also request a signed `POST /checkpoints/head`
+confirmation of an expected sequence/hash. Hardened persistent-memory reads
+use this before sending content to a model so that an older, otherwise valid
+approval cannot hide an independently witnessed revocation.
 
 ## Local setup
 

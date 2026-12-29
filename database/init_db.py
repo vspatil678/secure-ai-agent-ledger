@@ -7,7 +7,7 @@ from backend.app.core.config import settings
 
 SCHEMA_FILE = Path(__file__).with_name("schema.sql")
 APP_ROLE = "ledger_app"
-TABLES = ("audit_receipts", "audit_batches", "used_requests", "revoked_delegations")
+TABLES = ("audit_receipts", "audit_batches", "used_requests", "revoked_delegations", "agent_memories")
 
 
 def main() -> None:

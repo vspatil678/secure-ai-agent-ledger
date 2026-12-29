@@ -75,6 +75,7 @@ export interface VerifyReport {
   anchored_through_seq: number;
   unanchored_batches: number[];
   valid: boolean;
+  coverage_complete?: boolean;
   findings: Finding[];
   layers: LayerFindings;
   lifecycle?: { state: 'not_tracked' | 'in_progress' | 'finished' | 'unfinished'; status: string };
@@ -98,6 +99,19 @@ export interface RunResult {
   response: string;
   anchor_status: string;
   anchor_tx_hashes: string[];
+  memory_candidates?: string[];
+}
+
+export interface AgentMemory {
+  memory_id: string;
+  owner: string;
+  workflow_id: string;
+  field: 'research_output' | 'analysis_output';
+  content: string;
+  created_at: string;
+  expires_at: string;
+  status: 'pending' | 'approved' | 'revoked' | 'expired';
+  approved_by: string | null;
 }
 
 export type RevokeReason = 'key_compromise' | 'task_cancelled' | 'policy_violation' | 'other';

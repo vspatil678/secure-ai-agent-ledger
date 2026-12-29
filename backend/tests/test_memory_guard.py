@@ -15,6 +15,7 @@ from audit.receipts import AuditLog, audit_log
 from authorization.crypto import canonical_bytes, sha256_hex
 from authorization.identity import key_registry
 from verification.service import create_app as create_verifier
+from audit.memory import verify_memory_guard, verify_persistent_memory
 
 
 @pytest.fixture
@@ -205,3 +206,38 @@ def test_poisoned_analysis_is_blocked_before_final_agent(monkeypatch, authentica
     workflow_id = response.json()["detail"]["workflow_id"]
     blocked = next(r for r in audit_log.get_workflow(workflow_id) if r["event_type"] == "memory_guard_blocked")
     assert (blocked["memory_field"], blocked["agent_id"]) == ("analysis_output", "analysis-agent")
+
+
+def test_handoff_recipient_is_enforced_and_consumption_is_audited(log):
+    add_model_outcome(log, "wf-memory", "research")
+    memory_guard.record_handoff("wf-memory", "research_output", "research")
+    memory_guard.verify_handoff(
+        "wf-memory", "research_output", "research", consumer_id="analysis-agent",
+    )
+    consumption = log.get_workflow("wf-memory")[-1]
+    assert consumption["event_type"] == "memory_handoff_consumed"
+    assert consumption["agent_id"] == "analysis-agent"
+    assert verify_memory_guard(log.get_workflow("wf-memory")) == []
+    with pytest.raises(memory_guard.MemoryGuardError, match="MEMORY_RECIPIENT_INVALID"):
+        memory_guard.verify_handoff(
+            "wf-memory", "research_output", "research", consumer_id="research-worker",
+        )
+
+
+def test_completed_workflow_requires_expected_handoff_consumption(log):
+    add_model_outcome(log, "wf-memory", "research")
+    memory_guard.record_handoff("wf-memory", "research_output", "research")
+    log.append("wf-memory", "workflow_finished", {"status": "completed"})
+    findings = verify_memory_guard(log.get_workflow("wf-memory"))
+    assert {f["code"] for f in findings} == {"MEMORY_CONSUMPTION_MISSING"}
+    assert {f["agent_id"] for f in findings} == {"analysis-agent", "root-agent"}
+
+
+def test_independent_memory_evidence_does_not_accept_unsigned_approval():
+    receipts = [{
+        "event_type": "persistent_memory_consumed", "memory_id": "unreviewed",
+        "memory_history": [{"event_type": "persistent_memory_proposed"}, {
+            "event_type": "persistent_memory_approved", "approved_by": "admin",
+        }],
+    }]
+    assert verify_persistent_memory(receipts, key_registry)[0]["code"] == "PERSISTENT_MEMORY_EVIDENCE_INVALID"

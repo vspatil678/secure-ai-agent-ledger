@@ -109,6 +109,21 @@ def test_checkpoint_retries_are_idempotent_and_conflicts_rejected(setup):
         writer.record(alternative)
 
 
+def test_witnessed_head_confirmation_rejects_a_valid_but_stale_prefix(setup):
+    log, server, _, writer = setup
+    first = log.append(WF, "persistent_memory_proposed", {})
+    writer.confirm_head(first)
+    second = log.append(WF, "persistent_memory_revoked", {})
+    with pytest.raises(ObserverError):
+        writer.confirm_head(first)
+    writer.confirm_head(second)
+    assert server.post(
+        "/checkpoints/head",
+        json={key: second[key] for key in ("workflow_id", "sequence_no", "event_hash")},
+        headers={"Authorization": f"Bearer {READ}"},
+    ).status_code == 401
+
+
 def test_legacy_receipts_are_explicitly_partial(setup):
     _, _, verifier, _ = setup
     receipt = AuditLog().append(WF, "delegation_selection", {})

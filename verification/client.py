@@ -24,6 +24,23 @@ class VerifierClient:
             raise VerifierError("Verifier token is missing or invalid")
         self._url, self._token, self._transport = url.rstrip("/"), token, transport
 
+    def require_complete_capabilities(self) -> None:
+        try:
+            with httpx.Client(timeout=10, transport=self._transport) as client:
+                response = client.get(
+                    f"{self._url}/capabilities",
+                    headers={"Authorization": f"Bearer {self._token}"},
+                )
+                response.raise_for_status()
+                capabilities = response.json()
+            if not isinstance(capabilities, dict) or any(
+                capabilities.get(name) is not True
+                for name in ("observation", "checkpoints", "authority", "anchors")
+            ):
+                raise VerifierError("Required independent checks are not configured")
+        except (httpx.HTTPError, ValueError, TypeError) as exc:
+            raise VerifierError("Independent verifier readiness check failed") from exc
+
     def verify(self, workflow_id: str, receipts: list[dict], batches: list[dict]) -> dict:
         try:
             with httpx.Client(timeout=30, transport=self._transport) as client:

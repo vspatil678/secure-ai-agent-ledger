@@ -1,6 +1,7 @@
 import hmac
 import json
 import os
+from datetime import datetime
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
@@ -8,7 +9,7 @@ from pydantic import BaseModel, Field
 from audit.coverage import verify_delegation_coverage
 from audit.anchor_verify import unanchored_batches, verify_anchors
 from audit.lifecycle import verify_lifecycle
-from audit.memory import verify_memory_guard
+from audit.memory import verify_memory_guard, verify_persistent_memory
 from audit.verification import verify_batch, verify_batch_sequence, verify_chain
 from observation.client import ObserverError, ObserverEvidenceClient
 from observation.evidence import reconcile_observations
@@ -82,6 +83,15 @@ def create_app(
     def health():
         return {"status": "ok"}
 
+    @app.get("/capabilities", dependencies=[Depends(require_token)])
+    def capabilities():
+        return {
+            "observation": observer is not None,
+            "checkpoints": require_checkpoints and observer is not None,
+            "authority": agent_keys.contains("root-agent"),
+            "anchors": anchor_client is not None,
+        }
+
     @app.post("/verify", dependencies=[Depends(require_token)])
     def verify(bundle: EvidenceBundle):
         receipts, batches = bundle.receipts, bundle.batches
@@ -102,6 +112,7 @@ def create_app(
             findings += verify_delegation_coverage(receipts)
             findings += verify_lifecycle(receipts)
             findings += verify_memory_guard(receipts)
+            findings += verify_persistent_memory(receipts, verifier)
             authority_status, authority_findings = verify_authority(
                 bundle.workflow_id, receipts, agent_keys, {"root-agent"}
             )
@@ -131,6 +142,33 @@ def create_app(
             except ObserverError:
                 raise HTTPException(status_code=503, detail="Independent checkpoints unavailable") from None
             findings += reconcile_checkpoints(bundle.workflow_id, receipts, checkpoints, observer.verifier)
+            memory_checkpoints: dict[str, list[dict]] = {}
+            for receipt in receipts:
+                if receipt.get("event_type") != "persistent_memory_consumed":
+                    continue
+                history = receipt.get("memory_history")
+                if not isinstance(history, list) or len(history) != 2 or not all(
+                    isinstance(record, dict) for record in history
+                ):
+                    continue
+                memory_workflow = f"system-memory-{receipt.get('memory_id')}"
+                try:
+                    if memory_workflow not in memory_checkpoints:
+                        memory_checkpoints[memory_workflow] = observer.get_checkpoints(memory_workflow)
+                    consumed_at = datetime.fromisoformat(receipt["timestamp_utc"])
+                    witnessed_before_use = [
+                        checkpoint for checkpoint in memory_checkpoints[memory_workflow]
+                        if datetime.fromisoformat(checkpoint["timestamp_utc"]) <= consumed_at
+                    ]
+                except ObserverError:
+                    raise HTTPException(status_code=503, detail="Independent memory checkpoints unavailable") from None
+                except (KeyError, TypeError, ValueError):
+                    raise HTTPException(status_code=422, detail="Malformed memory checkpoint evidence") from None
+                findings += reconcile_checkpoints(
+                    memory_workflow, history, witnessed_before_use, observer.verifier,
+                )
+                if any(record.get("checkpoint_version") != 1 for record in history):
+                    findings.append({"code": "PERSISTENT_MEMORY_CHECKPOINTS_INCOMPLETE"})
             checkpoint_count = len(checkpoints)
             checkpoint_status = (
                 "partial" if any(r.get("checkpoint_version") != 1 for r in receipts)

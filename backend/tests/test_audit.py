@@ -174,7 +174,8 @@ def test_research_agent_calls_gateway(monkeypatch):
         "tool_selection", "intent", "authorization_granted", "outcome",
         "delegation_selection", "delegation_issued",
         "tool_selection", "intent", "authorization_granted", "outcome",
-        "memory_handoff", "memory_handoff",
+        "memory_handoff", "memory_handoff_consumed", "memory_handoff",
+        "memory_handoff_consumed", "memory_handoff_consumed",
     ]
     assert len([
         r for r in receipts if r["event_type"] == "intent" and r["action"] == "llm.generate"

@@ -5,6 +5,7 @@ from typing import Annotated, NotRequired, TypedDict
 class AgentState(TypedDict):
     workflow_id: str
     llm_provider: NotRequired[str]
+    memory_ids: NotRequired[list[str]]
     user_input: str
     research_output: str
     analysis_output: str

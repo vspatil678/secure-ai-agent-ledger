@@ -135,6 +135,16 @@ describe('Dashboard', () => {
       }
     });
 
+    it('does not present incomplete evidence coverage as a green verification pass', () => {
+      auth.role.set('admin');
+      fixture.detectChanges();
+      loadWorkflow('wf-1', [issued], undefined, { valid: true, coverage_complete: false });
+      const badge = (fixture.nativeElement as HTMLElement).querySelector('.badge')!;
+      expect(badge.textContent).toContain('Checks incomplete');
+      expect(badge.classList.contains('ok')).toBe(false);
+      expect(fixture.nativeElement.textContent).toContain('this is not a complete verification pass');
+    });
+
     it('shows partial receipt checkpoint coverage', () => {
       auth.role.set('admin');
       fixture.detectChanges();
@@ -281,6 +291,28 @@ describe('Dashboard', () => {
       fixture.detectChanges();
       expect(fixture.nativeElement.textContent).toContain('Workflow wf-blocked was blocked');
       expect(fixture.nativeElement.textContent).toContain('Independent verification unavailable');
+    });
+
+    it.each([
+      { code: 'VERIFICATION_FAILED', status: 409 },
+      { code: 'VERIFICATION_UNAVAILABLE', status: 503 },
+    ])('preserves the executed workflow context for $code', ({ code, status }) => {
+      auth.role.set('operator');
+      fixture.detectChanges();
+      clickButton('Run task');
+      const message = 'Workflow wf-executed ran. Review its evidence before retrying any action.';
+      http.expectOne(`${API_BASE}/agents/execute`).flush({
+        detail: { code, workflow_id: 'wf-executed', message },
+      }, { status, statusText: 'Verification failed' });
+      http.expectOne(`${API_BASE}/audit/wf-executed/receipts`);
+      const verify = http.expectOne(`${API_BASE}/audit/wf-executed/verify`);
+      http.expectOne(`${API_BASE}/audit/wf-executed/batches`);
+      verify.flush({ detail: 'Independent verification unavailable' }, {
+        status: 503, statusText: 'Service Unavailable',
+      });
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain(message);
+      expect(fixture.nativeElement.textContent).not.toContain('Request failed (HTTP');
     });
 
     it('cancels revocation without sending a request', () => {

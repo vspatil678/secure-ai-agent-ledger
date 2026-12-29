@@ -3,6 +3,7 @@
 # BaseSettings automatically loads configuration from environment variables and .env.
 
 from pathlib import Path
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -30,6 +31,10 @@ class Settings(BaseSettings):
     VERIFIER_URL: str = ""
     VERIFIER_API_TOKEN: str = ""
     PRIVATE_SERVICE_ENV_FILE: str = ""
+    REQUIRE_COMPLETE_EVIDENCE: bool = False
+    MEMORY_ENABLED: bool = False
+    MEMORY_ENCRYPTION_KEY: str = ""
+    MEMORY_RETENTION_DAYS: int = Field(default=30, ge=1, le=365)
 
     # "memory" (default, used by tests) or "postgres"
     STORAGE_BACKEND: str = "memory"
@@ -75,3 +80,30 @@ def load_settings() -> Settings:
 
 
 settings = load_settings()
+
+
+def validate_evidence_config(config: Settings) -> None:
+    if config.MEMORY_ENABLED:
+        from cryptography.fernet import Fernet
+
+        if not config.MEMORY_ENCRYPTION_KEY:
+            raise ValueError("MEMORY_ENCRYPTION_KEY is required when memory is enabled")
+        Fernet(config.MEMORY_ENCRYPTION_KEY.encode("ascii"))
+        if config.STORAGE_BACKEND != "postgres":
+            raise ValueError("Persistent memory requires STORAGE_BACKEND=postgres")
+    if not config.REQUIRE_COMPLETE_EVIDENCE:
+        return
+    required = (
+        "DATABASE_URL", "KEY_STORE_DIR", "KEY_PASSPHRASE",
+        "OBSERVER_URL", "OBSERVER_EXECUTE_TOKEN", "OBSERVER_PUBLIC_KEY",
+        "CHECKPOINT_URL", "CHECKPOINT_WRITE_TOKEN", "CHECKPOINT_PUBLIC_KEY",
+        "VERIFIER_URL", "VERIFIER_API_TOKEN",
+        "BESU_RPC_URL", "ANCHOR_CONTRACT_ADDRESS", "ANCHOR_PRIVATE_KEY",
+    )
+    missing = [name for name in required if not getattr(config, name)]
+    if missing:
+        raise ValueError("Complete evidence requires configuration: " + ", ".join(missing))
+    if config.STORAGE_BACKEND != "postgres" or config.ANCHOR_BACKEND != "besu":
+        raise ValueError("Complete evidence requires PostgreSQL and Besu anchoring")
+    if config.DEBUG:
+        raise ValueError("Complete evidence requires DEBUG=false")

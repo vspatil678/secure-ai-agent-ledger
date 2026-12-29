@@ -25,3 +25,10 @@ audit and lifecycle, storage, and anchoring.
 Besu tests respectively. Those tests can append persistent records or deploy
 contracts; use dedicated test services and do not enable them on shared
 services without approval.
+
+`test_evidence_profile.py`, `test_gap_integration.py`,
+`test_memory_guard.py`, and `test_persistent_memory.py` cover the hardened
+monitored path and account-owned memory. `test_agent_memory_postgres.py` uses
+only `LEDGER_ISOLATED_TEST_DSN`, an explicit isolated database, and creates/drops
+unique test schemas. Run `python -m evaluation.gaps` for grouped gap-control
+acceptance results; skipped database coverage is reported as incomplete.

@@ -56,3 +56,19 @@ def test_report_renders(results, summary):
     meta = {"timestamp_utc": "t", "commit": "c", "python": "p", "platform": "x"}
     text = render_report(meta, results, summary, bench)
     assert "## Summary" in text and "## Performance" in text
+
+
+def test_gap_acceptance_reports_skips_failures_and_absent_coverage(tmp_path):
+    from evaluation.gaps import summarize as gap_summary
+
+    report = tmp_path / "junit.xml"
+    report.write_text(
+        '<testsuites><testsuite>'
+        '<testcase classname="backend.tests.test_persistent_memory" name="database"><skipped/></testcase>'
+        '<testcase classname="backend.tests.test_independent_integration" name="verification"><failure/></testcase>'
+        '</testsuite></testsuites>',
+    )
+    grouped = gap_summary(report)
+    assert grouped["G6"] == {"result": "incomplete", "tests": 1, "failed": 0, "skipped": 1, "passed": 0}
+    assert grouped["G4"]["result"] == "failed"
+    assert grouped["G1"]["result"] == "not_run"

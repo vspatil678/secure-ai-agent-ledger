@@ -30,6 +30,12 @@ class ToolInvocation(BaseModel):
     arguments: dict = Field(default_factory=dict)
 
 
+class CheckpointHead(BaseModel):
+    workflow_id: str = Field(min_length=1, max_length=200)
+    sequence_no: int = Field(ge=1)
+    event_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 def _signed(key: Ed25519PrivateKey, fields: dict) -> dict:
     record = {
         **fields,
@@ -198,6 +204,22 @@ def create_app(
         if len(rows) > MAX_EVENTS:
             raise HTTPException(status_code=413, detail="Too many checkpoints")
         return {"workflow_id": workflow_id, "checkpoints": [json.loads(row[0]) for row in rows]}
+
+    @app.post("/checkpoints/head", dependencies=[Depends(require_checkpoint)])
+    def confirm_checkpoint_head(expected: CheckpointHead):
+        try:
+            with connect() as db:
+                row = db.execute(
+                    "SELECT sequence_no, event_hash FROM checkpoints WHERE workflow_id = ? "
+                    "ORDER BY sequence_no DESC LIMIT 1",
+                    (expected.workflow_id,),
+                ).fetchone()
+        except sqlite3.Error:
+            logger.exception("Could not confirm checkpoint head")
+            raise HTTPException(status_code=503, detail="Checkpoint storage unavailable") from None
+        if row is None or row != (expected.sequence_no, expected.event_hash):
+            raise HTTPException(status_code=409, detail="Checkpoint head differs from expected evidence")
+        return _signed(key, {"phase": "checkpoint_head", **expected.model_dump()})
 
     @app.post("/execute", dependencies=[Depends(require_execute)])
     def execute(request: ToolInvocation):

@@ -39,6 +39,17 @@ def _independent_check(workflow_id: str, receipts: list[dict], batches: list[dic
         )
         if settings.CHECKPOINT_URL and result["checkpoint_status"] == "not_checked":
             raise VerifierError("Independent checkpoint verification is disabled")
+        if settings.REQUIRE_COMPLETE_EVIDENCE and (
+            result["anchor_status"] != "checked"
+            or result["independent_authority"] not in {"checked", "not_applicable"}
+            or result["checkpoint_status"] not in {"checked", "not_applicable"}
+            or result.get("checkpoint_count") != len(receipts)
+            or any(r.get("checkpoint_version") != 1 for r in receipts)
+            or result.get("unsealed_receipts") != 0
+            or result.get("anchored_batches") != len(batches)
+            or result.get("unanchored_batches")
+        ):
+            raise VerifierError("Required independent verification coverage is incomplete")
         return result
     except VerifierError:
         raise HTTPException(status_code=503, detail="Independent verification unavailable") from None
@@ -79,6 +90,17 @@ def _report(workflow_id: str, receipts: list[dict], ctx: dict) -> dict:
     if independent is not None:
         findings += [f for f in independent["findings"] if f not in findings]
 
+    coverage_complete = (
+        independent is not None
+        and independent["anchor_status"] == "checked"
+        and independent["independent_authority"] in {"checked", "not_applicable"}
+        and independent["checkpoint_status"] in {"checked", "not_applicable"}
+        and independent.get("checkpoint_count") == len(receipts)
+        and ctx["anchor_status"] == "checked"
+        and not unanchored_batches(batches, anchors)
+        and sum(b["last_seq"] - b["first_seq"] + 1 for b in batches) == len(receipts)
+    )
+
     sealed_through = batches[-1]["last_seq"] if batches else 0
     return {
         "workflow_id": workflow_id,
@@ -102,6 +124,7 @@ def _report(workflow_id: str, receipts: list[dict], ctx: dict) -> dict:
         "anchored_through_seq": anchors[-1]["last_seq"] if anchors else 0,
         "unanchored_batches": unanchored_batches(batches, anchors),
         "valid": not findings,
+        "coverage_complete": coverage_complete,
         "lifecycle": lifecycle_summary(receipts),
         "findings": findings,
         "layers": {"L1": _codes(l1), "L2": _codes(l2), "L3": _codes(findings)},

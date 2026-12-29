@@ -104,6 +104,9 @@ class ToolGateway:
     def _authorize_and_run(
         self, request: ToolRequest, delegation_id: str, intent: dict
     ) -> ToolResult:
+        if settings.REQUIRE_COMPLETE_EVIDENCE and intent.get("checkpoint_version") != 1:
+            logger.error("Unwitnessed intent rejected in complete-evidence mode")
+            return ToolResult(status="error", reason_code="CHECKPOINT_REQUIRED")
         chain = [*request.delegation_chain, request.delegation]
 
         try:

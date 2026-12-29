@@ -45,10 +45,20 @@ CREATE TABLE IF NOT EXISTS users (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS agent_memories (
+    memory_id TEXT PRIMARY KEY,
+    owner TEXT NOT NULL REFERENCES users(username),
+    record JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (record->>'memory_id' = memory_id),
+    CHECK (record->>'owner' = owner)
+);
+CREATE INDEX IF NOT EXISTS agent_memories_owner_created ON agent_memories (owner, created_at DESC);
+
 DO $$
 DECLARE t text;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['audit_receipts', 'audit_batches', 'used_requests', 'revoked_delegations']
+    FOREACH t IN ARRAY ARRAY['audit_receipts', 'audit_batches', 'used_requests', 'revoked_delegations', 'agent_memories']
     LOOP
         EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_no_modify', t);
         EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE OR DELETE ON %I FOR EACH ROW EXECUTE FUNCTION forbid_modification()', t || '_no_modify', t);

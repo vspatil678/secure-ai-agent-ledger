@@ -79,6 +79,7 @@ button.link:not(:disabled):hover { background: #355fd211; }
 .badge::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .ok { border-color: #bce7d7; background: var(--ok-bg); color: var(--ok); }
 .bad { border-color: #f1c7cb; background: var(--bad-bg); color: var(--bad); }
+.badge.incomplete { border-color: #f4d39a; background: #fff7e8; color: var(--warn); }
 .stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 7px 0 17px; }
 .stats div { min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 11px; background: var(--surface); }
 .stats dt { color: var(--muted); font-size: 11px; font-weight: 600; }

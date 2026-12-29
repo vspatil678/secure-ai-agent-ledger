@@ -1,50 +1,141 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="920" viewBox="0 0 1400 920" role="img" aria-labelledby="title description">
-  <title id="title">Secure AI Agent Ledger: implemented local architecture</title>
-  <desc id="description">Dashboard and API invoke orchestrated agents. A memory guard protects handoffs. A policy gateway records decisions and sends model and tool calls to a separate observer. Signed receipts, observer evidence and optional ledger anchors are checked by a separate verifier. Services share one local operator.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" viewBox="0 0 1600 1160" role="img" aria-labelledby="title description">
+  <title id="title">Secure AI Agent Ledger - current implementation architecture</title>
+  <desc id="description">An Angular dashboard calls a role-controlled FastAPI backend. Backend LangGraph agents use recipient-bound handoffs and a policy gateway; all mediated model and registered tool calls run through a separate observer. Optional account-owned persistent memory uses encrypted PostgreSQL entries, a different admin's approval, expiry, revocation and audited reuse. In hardened mode the observer confirms the latest witnessed memory decision before model use. Signed receipts and batches, observer evidence, receipt checkpoints and Besu anchors are checked by a separate public-key-only verifier. Complete-evidence mode requires configured verifier capabilities, witnessed receipts, and successful final sealed and anchored verification. Local process separation is not independent administrative ownership.</desc>
   <defs>
-    <marker id="arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#334155"/></marker>
+    <marker id="call-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2563eb"/></marker>
+    <marker id="evidence-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#15803d"/></marker>
+    <marker id="witness-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#c2410c"/></marker>
     <style>
-      .bg{fill:#f8fafc}.plane{fill:#fff;stroke:#cbd5e1;stroke-width:2}.box{fill:#eff6ff;stroke:#2563eb;stroke-width:2}.guard{fill:#fff7ed;stroke:#ea580c;stroke-width:2}.audit{fill:#f0fdf4;stroke:#16a34a;stroke-width:2}.line{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#arrow)}.title{font:700 29px sans-serif;fill:#0f172a}.heading{font:700 19px sans-serif;fill:#0f172a}.label{font:700 16px sans-serif;fill:#0f172a}.small{font:14px sans-serif;fill:#334155}.note{font:13px sans-serif;fill:#475569}
+      text{font-family:Segoe UI,Arial,sans-serif;fill:#0f172a}
+      .background{fill:#f4f7fb}.plane{fill:white;stroke:#cbd5e1;stroke-width:1.6}
+      .backend{fill:#f8fbff;stroke:#94a3b8;stroke-width:1.5;stroke-dasharray:7 5}
+      .box{fill:#eff6ff;stroke:#2563eb;stroke-width:1.7}
+      .guard{fill:#fff7ed;stroke:#ea580c;stroke-width:1.7}
+      .data{fill:#f0fdf4;stroke:#15803d;stroke-width:1.7}
+      .config{fill:#f5f3ff;stroke:#7c3aed;stroke-width:1.7}
+      .call{stroke:#2563eb;stroke-width:2;fill:none;marker-end:url(#call-arrow)}
+      .evidence{stroke:#15803d;stroke-width:2;stroke-dasharray:7 5;fill:none;marker-end:url(#evidence-arrow)}
+      .witness{stroke:#c2410c;stroke-width:2;stroke-dasharray:5 4;fill:none;marker-end:url(#witness-arrow)}
+      .title{font-size:32px;font-weight:700}.heading{font-size:21px;font-weight:700}
+      .label{font-size:20px;font-weight:700}.body{font-size:16px;fill:#334155}
+      .note{font-size:14px;fill:#475569}.mode{font-size:17px;font-weight:700}
     </style>
   </defs>
-  <rect class="bg" width="1400" height="920"/>
-  <text class="title" x="35" y="46">Secure AI Agent Ledger - implemented local architecture</text>
-  <text class="small" x="35" y="73">Development deployment: observer and verifier are separate processes, controlled by the same local operator.</text>
-  <rect class="plane" x="25" y="95" width="1350" height="445" rx="14"/>
-  <text class="heading" x="45" y="124">Execution plane</text>
-  <rect class="box" x="55" y="155" width="210" height="83" rx="9"/>
-  <text class="label" x="75" y="187">Dashboard / user</text><text class="small" x="75" y="211">Task and audit views</text>
-  <rect class="box" x="315" y="155" width="210" height="83" rx="9"/>
-  <text class="label" x="335" y="187">Backend API</text><text class="small" x="335" y="211">Authentication + workflow</text>
-  <rect class="box" x="575" y="145" width="255" height="105" rx="9"/>
-  <text class="label" x="595" y="177">LangGraph orchestration</text><text class="small" x="595" y="202">Root, research, analysis</text><text class="small" x="595" y="224">Scoped signed delegations</text>
-  <rect class="guard" x="575" y="295" width="255" height="105" rx="9"/>
-  <text class="label" x="595" y="327">Memory handoff guard</text><text class="small" x="595" y="352">Provenance + integrity</text><text class="small" x="595" y="374">Bounded heuristic scanning</text>
-  <rect class="box" x="885" y="145" width="220" height="105" rx="9"/>
-  <text class="label" x="905" y="177">Policy / tool gateway</text><text class="small" x="905" y="202">Scope, revocation, replay</text><text class="small" x="905" y="224">Records decision before call</text>
-  <rect class="box" x="1150" y="145" width="190" height="105" rx="9"/>
-  <text class="label" x="1170" y="177">Observer / executor</text><text class="small" x="1170" y="202">Separate process</text><text class="small" x="1170" y="224">Signed start + finish</text>
-  <rect class="box" x="1150" y="295" width="190" height="90" rx="9"/>
-  <text class="label" x="1170" y="327">Model + local tools</text><text class="small" x="1170" y="352">Provider may be remote</text>
-  <path class="line" d="M265 197 H315"/><path class="line" d="M525 197 H575"/><path class="line" d="M830 197 H885"/><path class="line" d="M1105 197 H1150"/>
-  <path class="line" d="M1245 250 V295"/><path class="line" d="M700 250 V295"/>
-  <text class="note" x="590" y="428">Handoffs are quoted and labelled as untrusted data.</text>
-  <text class="note" x="590" y="448">Heuristics can miss attacks or block benign text.</text>
-  <rect class="plane" x="25" y="560" width="1350" height="300" rx="14"/>
-  <text class="heading" x="45" y="590">Evidence and verification plane</text>
-  <rect class="audit" x="55" y="625" width="245" height="110" rx="9"/>
-  <text class="label" x="75" y="657">Receipt + batch store</text><text class="small" x="75" y="682">Signed delegations, intents,</text><text class="small" x="75" y="704">decisions, outcomes, handoffs</text>
-  <rect class="audit" x="355" y="625" width="220" height="110" rx="9"/>
-  <text class="label" x="375" y="657">Optional Besu ledger</text><text class="small" x="375" y="682">Batch commitments</text><text class="small" x="375" y="704">Read-only anchor checks</text>
-  <rect class="audit" x="640" y="625" width="275" height="110" rx="9"/>
-  <text class="label" x="660" y="657">Independent verifier</text><text class="small" x="660" y="682">Pinned gateway + agent keys</text><text class="small" x="660" y="704">Authority, receipts, observations</text>
-  <rect class="audit" x="980" y="625" width="270" height="110" rx="9"/>
-  <text class="label" x="1000" y="657">Observer evidence store</text><text class="small" x="1000" y="682">Signed operations; optional</text><text class="small" x="1000" y="704">receipt checkpoints</text>
-  <path class="line" d="M995 250 V505 H178 V625"/><path class="line" d="M1245 250 V625"/>
-  <path class="line" d="M300 680 H355"/><path class="line" d="M575 680 H640"/><path class="line" d="M980 680 H915"/>
-  <path class="line" d="M300 720 H620 V730 H640"/>
-  <text class="note" x="55" y="787">Legacy hash-only delegation evidence is partial. Revocations not recorded in the supplied evidence cannot be reconstructed.</text>
-  <text class="note" x="55" y="810">The verifier receives gateway-supplied receipts; missing unsealed evidence and shared operator control limit independence.</text>
-  <text class="note" x="55" y="833">The observer independently stores execution evidence. Anchoring is optional and is not shown as always enabled.</text>
-  <text class="note" x="35" y="894">Implementation overview; consult module guides for configuration and security boundaries.</text>
+  <rect class="background" width="1600" height="1160"/>
+  <text class="title" x="48" y="43">Secure AI Agent Ledger - current implementation</text>
+  <text class="body" x="1330" y="41">29 December 2026</text>
+  <text class="body" x="48" y="72">Cloud-neutral local services. Complete evidence and reviewed persistent memory are opt-in, not assumed active.</text>
+
+  <rect class="plane" x="32" y="103" width="1536" height="310" rx="14"/>
+  <text class="heading" x="54" y="132">Execution path</text>
+  <rect class="backend" x="320" y="143" width="800" height="250" rx="12"/>
+  <text class="note" x="337" y="166">BACKEND PROCESS :8080 - logical components, not separate gateway services</text>
+  <rect class="box" x="60" y="185" width="220" height="92" rx="9"/>
+  <text class="label" x="77" y="215">Angular dashboard</text>
+  <text class="body" x="77" y="240">Task / audit / memory UI</text>
+  <text class="body" x="77" y="262">Signed-in account + role</text>
+  <rect class="box" x="345" y="185" width="210" height="92" rx="9"/>
+  <text class="label" x="361" y="215">FastAPI + RBAC</text>
+  <text class="body" x="361" y="240">Tasks / audit / memory</text>
+  <text class="body" x="361" y="262">Roles + account identity</text>
+  <rect class="box" x="595" y="185" width="210" height="92" rx="9"/>
+  <text class="label" x="611" y="215">LangGraph agents</text>
+  <text class="body" x="611" y="240">Root / research / analysis</text>
+  <text class="body" x="611" y="262">Scoped delegations</text>
+  <rect class="box" x="845" y="185" width="245" height="92" rx="9"/>
+  <text class="label" x="861" y="215">Policy + call gateway</text>
+  <text class="body" x="861" y="240">Scope / expiry / revocation</text>
+  <text class="body" x="861" y="262">Issuance / replay / intent</text>
+  <rect class="guard" x="595" y="307" width="495" height="68" rx="9"/>
+  <text class="label" x="613" y="334">Recipient-bound handoff guard</text>
+  <text class="body" x="613" y="358">Signed source / content hash / scan / consumption receipt</text>
+  <rect class="box" x="1170" y="185" width="370" height="92" rx="9"/>
+  <text class="label" x="1187" y="215">Observer / executor :8082</text>
+  <text class="body" x="1187" y="240">Separate process; signed start + finish</text>
+  <text class="body" x="1187" y="262">Mediated model + registered tool calls</text>
+  <rect class="box" x="1170" y="307" width="370" height="68" rx="9"/>
+  <text class="label" x="1187" y="334">Ollama / Gemini + local text tools</text>
+  <text class="body" x="1187" y="358">Provider receives prompt + selected memory</text>
+  <path class="call" d="M280 231 H345"/>
+  <path class="call" d="M555 231 H595"/>
+  <path class="call" d="M805 231 H845"/>
+  <path class="call" d="M1090 231 H1170"/>
+  <path class="call" d="M700 277 V307"/>
+  <path class="call" d="M1355 277 V307"/>
+
+  <rect class="plane" x="32" y="437" width="1536" height="257" rx="14"/>
+  <text class="heading" x="54" y="469">Persistent memory - optional backend feature (MEMORY_ENABLED)</text>
+  <rect class="guard" x="60" y="499" width="300" height="158" rx="9"/>
+  <text class="label" x="77" y="530">Review + explicit selection</text>
+  <text class="body" x="77" y="557">Opt-in save after a completed run</text>
+  <text class="body" x="77" y="580">Different admin approves owner data</text>
+  <text class="body" x="77" y="603">Owner selects up to five entries</text>
+  <text class="body" x="77" y="626">30-day default expiry (1-365 days)</text>
+  <rect class="guard" x="405" y="499" width="410" height="158" rx="9"/>
+  <text class="label" x="423" y="530">Persistent-memory service</text>
+  <text class="body" x="423" y="557">Revalidate owner / source / digest / scan</text>
+  <text class="body" x="423" y="580">Reject pending / expired / revoked entries</text>
+  <text class="body" x="423" y="603">Hardened: confirm current witnessed head</text>
+  <text class="body" x="423" y="626">Audit reads and every consuming agent</text>
+  <rect class="data" x="860" y="499" width="345" height="158" rx="9"/>
+  <text class="label" x="877" y="530">PostgreSQL: agent_memories</text>
+  <text class="body" x="877" y="557">Fernet-encrypted content</text>
+  <text class="body" x="877" y="580">Immutable entries; signed decisions</text>
+  <text class="body" x="877" y="603">Encryption key outside the database</text>
+  <text class="body" x="877" y="626">Expiry prevents reuse, not deletion</text>
+  <rect class="config" x="1250" y="499" width="290" height="158" rx="9"/>
+  <text class="label" x="1267" y="530">Keys + protected config</text>
+  <text class="body" x="1267" y="554">Scoped service credentials</text>
+  <text class="body" x="1267" y="576">Gateway: signing keys</text>
+  <text class="body" x="1267" y="598">Observer: own signing key</text>
+  <text class="body" x="1267" y="620">Verifier: pinned public keys only</text>
+  <text class="body" x="1267" y="642">Memory: preserved Fernet key</text>
+  <path class="call" d="M450 277 V424 H44 V486 H210 V499"/>
+  <text class="note" x="240" y="420">review / revoke</text>
+  <path class="call" d="M1090 342 H1138 V486 H610 V499"/>
+  <text class="note" x="1150" y="428">per-agent memory reads</text>
+  <path class="call" d="M360 579 H405"/>
+  <path class="call" d="M815 579 H860"/>
+  <text class="note" x="60" y="681">Ownership is the authenticated username, not the role. Approved content is still untrusted reference data; no automatic learning or cross-user sharing.</text>
+
+  <rect class="plane" x="32" y="718" width="1536" height="292" rx="14"/>
+  <text class="heading" x="54" y="749">Evidence + independent verification</text>
+  <rect class="data" x="60" y="793" width="300" height="126" rx="9"/>
+  <text class="label" x="77" y="824">PostgreSQL / backend state</text>
+  <text class="body" x="77" y="852">Signed receipts + Merkle batches</text>
+  <text class="body" x="77" y="875">Handoffs + memory decisions</text>
+  <text class="body" x="77" y="898">Users / revocations / replay state</text>
+  <rect class="data" x="410" y="793" width="300" height="126" rx="9"/>
+  <text class="label" x="427" y="824">Besu batch anchors</text>
+  <text class="body" x="427" y="852">Optional in development mode</text>
+  <text class="body" x="427" y="875">Required for complete evidence</text>
+  <text class="body" x="427" y="898">Single-validator local dev chain</text>
+  <rect class="data" x="770" y="793" width="360" height="150" rx="9"/>
+  <text class="label" x="787" y="824">Public-key-only verifier :8081</text>
+  <text class="body" x="787" y="852">Authority + observed operations</text>
+  <text class="body" x="787" y="875">Checkpoints + memory approvals</text>
+  <text class="body" x="787" y="898">Read-only on-chain comparisons</text>
+  <text class="body" x="787" y="921">Returns coverage + findings to API</text>
+  <rect class="data" x="1170" y="793" width="370" height="126" rx="9"/>
+  <text class="label" x="1187" y="824">Observer-owned SQLite</text>
+  <text class="body" x="1187" y="852">Signed operation start + finish records</text>
+  <text class="body" x="1187" y="875">Receipt checkpoints + head checks</text>
+  <text class="body" x="1187" y="898">Separate store and signing identity</text>
+  <path class="evidence" d="M968 185 V91 H20 V859 H60"/>
+  <path class="evidence" d="M1540 231 H1580 V859 H1540"/>
+  <path class="evidence" d="M360 859 H410"/>
+  <path class="evidence" d="M710 859 H770"/>
+  <path class="evidence" d="M1170 859 H1130"/>
+  <path class="evidence" d="M210 793 V775 H950 V793"/>
+  <text class="note" x="435" y="769">Receipt / batch bundle from the backend</text>
+  <path class="witness" d="M360 901 H385 V976 H1355 V919"/>
+  <text class="note" x="480" y="969">Checkpoint writes + memory-head confirmation; required in complete-evidence mode</text>
+
+  <rect class="plane" x="32" y="1027" width="1536" height="104" rx="12"/>
+  <text class="mode" x="54" y="1054">DEVELOPMENT: REQUIRE_COMPLETE_EVIDENCE=false</text>
+  <text class="body" x="54" y="1079">Optional checks remain explicit; missing coverage shows "Checks incomplete".</text>
+  <text class="mode" x="835" y="1054">HARDENED: REQUIRE_COMPLETE_EVIDENCE=true</text>
+  <text class="body" x="835" y="1079">Configured capabilities + witnessing + sealed / anchored final verification.</text>
+  <text class="note" x="54" y="1111">Solid blue: calls / data. Dashed green: signed evidence. Dashed orange: witness requests. Return paths and some writes omitted for clarity.</text>
+  <text class="note" x="48" y="1150">Local services share an operator. Authenticity is not truth; expiry is not deletion. Host confinement, independent ownership and live-service evaluation remain external requirements.</text>
 </svg>

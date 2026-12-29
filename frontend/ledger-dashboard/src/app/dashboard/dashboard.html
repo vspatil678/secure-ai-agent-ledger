@@ -99,6 +99,12 @@
   </section>
   </div>
 
+  <app-memory-panel
+    [disabled]="running()"
+    (selectionChange)="memoryIds.set($event)"
+    (rememberChange)="rememberOutputs.set($event)"
+  />
+
   @if (report(); as rep) {
     <section class="card verification-card">
       <div class="title-row">
@@ -107,8 +113,9 @@
           <h2>Verification</h2>
           <p class="hint">A summary of the evidence for this workflow.</p>
         </div>
-        <span class="badge" [class.ok]="rep.valid" [class.bad]="!rep.valid">
-          {{ rep.valid ? 'No findings' : rep.findings.length + ' finding(s)' }}
+        <span class="badge" [class.ok]="rep.valid && rep.coverage_complete !== false"
+          [class.incomplete]="rep.valid && rep.coverage_complete === false" [class.bad]="!rep.valid">
+          {{ rep.valid ? (rep.coverage_complete === false ? 'Checks incomplete' : 'No findings') : rep.findings.length + ' finding(s)' }}
         </span>
       </div>
       <dl class="stats">
@@ -117,6 +124,9 @@
         <div><dt>Anchor check</dt><dd>{{ rep.anchor_status }}</dd></div>
         <div><dt>Anchored through</dt><dd>{{ rep.anchored_through_seq ? '#' + rep.anchored_through_seq : 'none' }}</dd></div>
       </dl>
+      @if (rep.coverage_complete === false) {
+        <p class="hint warn" title="No findings only describes checks that ran. Complete coverage requires independent authority, receipt checkpoints, and anchors, with all receipts sealed and anchored.">Required evidence coverage is incomplete; this is not a complete verification pass.</p>
+      }
       @if (initiator(); as who) {
         <p class="hint">Started by <strong>{{ who }}</strong>, as recorded in the signed log.</p>
       } @else if (rep.receipt_count > 0 && !isSystemChain()) {

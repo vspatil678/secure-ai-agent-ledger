@@ -8,6 +8,7 @@ import { delegationRows } from '../utils/delegation-tree';
 import { explainFinding } from '../utils/finding-text';
 import { TamperKind, tamper } from '../utils/tamper';
 import { AuthService } from '../auth/auth.service';
+import { MemoryPanel } from '../memory/memory-panel';
 
 const RECENT_KEY = 'ledger.recentWorkflows';
 const RECENT_MAX = 8;
@@ -17,8 +18,8 @@ interface TamperView {
   report: VerifyReport;
 }
 
-function memoryBlock(err: unknown): { workflowId: string; message: string } | null {
-  if (!(err instanceof HttpErrorResponse) || err.status !== 409) {
+function workflowFailure(err: unknown): { workflowId: string; message: string } | null {
+  if (!(err instanceof HttpErrorResponse)) {
     return null;
   }
   const body: unknown = err.error;
@@ -28,7 +29,9 @@ function memoryBlock(err: unknown): { workflowId: string; message: string } | nu
   const detail = body.detail;
   if (
     !detail || typeof detail !== 'object' || !('code' in detail) ||
-    detail.code !== 'MEMORY_GUARD_BLOCKED' || !('workflow_id' in detail) ||
+    typeof detail.code !== 'string' ||
+    !['MEMORY_GUARD_BLOCKED', 'VERIFICATION_FAILED', 'VERIFICATION_UNAVAILABLE'].includes(detail.code) ||
+    !('workflow_id' in detail) ||
     typeof detail.workflow_id !== 'string' || !('message' in detail) ||
     typeof detail.message !== 'string'
   ) {
@@ -51,6 +54,7 @@ function loadRecent(): string[] {
 
 @Component({
   selector: 'app-dashboard',
+  imports: [MemoryPanel],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -64,6 +68,8 @@ export class Dashboard {
   protected readonly llmProvider = signal<LlmProvider | null>(null);
   protected readonly running = signal(false);
   protected readonly lastRun = signal<RunResult | null>(null);
+  protected readonly memoryIds = signal<string[]>([]);
+  protected readonly rememberOutputs = signal(false);
 
   protected readonly workflowInput = signal('');
   protected readonly loading = signal(false);
@@ -137,7 +143,7 @@ export class Dashboard {
     }
     this.running.set(true);
     this.error.set('');
-    this.api.runTask(text, this.llmProvider()).subscribe({
+    this.api.runTask(text, this.llmProvider(), this.memoryIds(), this.rememberOutputs()).subscribe({
       next: (result) => {
         this.lastRun.set(result);
         this.running.set(false);
@@ -145,7 +151,7 @@ export class Dashboard {
       },
       error: (err: unknown) => {
         this.running.set(false);
-        const blocked = memoryBlock(err);
+        const blocked = workflowFailure(err);
         if (blocked) {
           this.open(blocked.workflowId, blocked.message);
         }

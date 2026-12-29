@@ -21,6 +21,23 @@ Caller-supplied evidence can omit an unsealed tail that has no observer record.
 `claimed_sealed_through` comes from supplied batches, not an external
 commitment; `no_findings` alone is not proof of complete evidence.
 
+The backend's optional `REQUIRE_COMPLETE_EVIDENCE=true` profile rejects
+incomplete authority/checkpoint/anchor coverage, including legacy partial
+coverage. Its authenticated `GET /capabilities` preflight requires all four
+verifier capabilities (observation, checkpoints, authority, anchors) before
+execution. Capability flags report configuration, not remote-service health;
+receipt checkpoint writes and final verification still fail closed on outages.
+The backend also reports `coverage_complete` separately from `valid`.
+
+Recipient-bound version-1 handoffs and their consumption receipts are checked
+for source linkage, recipient, ordering, and expected consumption on completed
+workflows. Persistent-memory consumption includes signed proposal/approval
+history, ownership and expiry evidence. In checkpoint mode the verifier also
+compares that history to independently fetched memory-chain checkpoints as of
+consumption, exposing an omitted witnessed decision. This assumes comparable
+service clocks; synchronize clocks in deployments. It does not independently
+rerun content scanning or prove factual accuracy.
+
 An optional checkpoint mode witnesses each signed receipt in the observer's
 separate SQLite store. The verifier compares those attestations with the
 supplied receipts, including unsealed non-tool events. Coverage is `partial`

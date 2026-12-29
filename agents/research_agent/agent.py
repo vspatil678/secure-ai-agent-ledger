@@ -1,6 +1,8 @@
 from agents.delegation_flow import apply_delegations
+import logging
 from agents.delegation_selection import select_delegations
 from agents.orchestration.memory_guard import record_handoff
+from agents.orchestration.persistent_memory import memory_context
 from agents.tool_selection import select_tools
 from audit.receipts import audit_log
 from authorization.identity import key_registry
@@ -18,6 +20,7 @@ key_registry.register(RESEARCH_AGENT_ID)
 key_registry.register(RESEARCH_WORKER_ID)
 
 gateway = ToolGateway()
+logger = logging.getLogger(__name__)
 
 
 def _summary(agent_id: str, action: str, result: ToolResult) -> dict:
@@ -36,6 +39,9 @@ def _record(workflow_id: str, event_type: str, fields: dict) -> bool:
         audit_log.append(workflow_id, event_type, fields)
         return True
     except Exception:
+        logger.exception("Could not record agent selection")
+        if settings.REQUIRE_COMPLETE_EVIDENCE:
+            raise
         return False
 
 
@@ -119,6 +125,7 @@ def _delegate(state, llm, delegation, tool_results, notes) -> list:
 
 
 def research_agent(state: dict) -> dict:
+    prior_memory = memory_context(state, RESEARCH_AGENT_ID)
     delegation = next(
         (d for d in state["delegations"] if d["agent_id"] == RESEARCH_AGENT_ID),
         None,
@@ -144,6 +151,7 @@ def research_agent(state: dict) -> dict:
     if you are unsure.
 
     {tool_note}
+    {prior_memory}
 
     Request:
     {state['user_input']}

@@ -1,13 +1,16 @@
 from fastapi import FastAPI
+from backend.app.core.config import settings, validate_evidence_config
+
+validate_evidence_config(settings)
 
 from backend.app.api.routes.health import router as health_router
 from backend.app.api.routes.agents import router as agents_router
-from backend.app.core.config import settings
 from backend.app.api.routes.audit import router as audit_router
 from fastapi.middleware.cors import CORSMiddleware
 from auth.tokens import validate_config
 from backend.app.api.routes.auth import router as auth_router
 from backend.app.api.routes.admin import router as admin_router
+from backend.app.api.routes.memory import router as memory_router
 
 validate_config()
 
@@ -25,6 +28,7 @@ app.include_router(agents_router)
 app.include_router(audit_router)
 app.include_router(auth_router)
 app.include_router(admin_router)
+app.include_router(memory_router)
 
 origins = [o.strip() for o in settings.CORS_ALLOW_ORIGINS.split(",") if o.strip()]
 if "*" in origins:

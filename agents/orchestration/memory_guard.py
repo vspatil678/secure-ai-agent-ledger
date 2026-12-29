@@ -16,6 +16,10 @@ PRODUCERS: dict[MemoryField, str] = {
     "research_output": "research-agent",
     "analysis_output": "analysis-agent",
 }
+CONSUMERS: dict[MemoryField, list[str]] = {
+    "research_output": ["analysis-agent", "root-agent"],
+    "analysis_output": ["root-agent"],
+}
 
 _PATTERNS = (
     re.compile(
@@ -155,14 +159,19 @@ def record_handoff(workflow_id: str, field: MemoryField, content: object) -> Non
     if reason:
         _block(workflow_id, field, content, reason)
     audit_log.append(workflow_id, "memory_handoff", {
+        "handoff_version": 1,
         "memory_field": field,
         "agent_id": PRODUCERS[field],
+        "recipients": CONSUMERS[field],
         "content_hash": sha256_hex(content.encode("utf-8")),
         "source_outcome_event_id": sources[-1]["event_id"],
     })
 
 
-def verify_handoff(workflow_id: str, field: MemoryField, content: object) -> None:
+def verify_handoff(
+    workflow_id: str, field: MemoryField, content: object,
+    consumer_id: str | None = None,
+) -> None:
     if not isinstance(content, str):
         _block(workflow_id, field, content, "MEMORY_INVALID_CONTENT")
     receipts = audit_log.get_workflow(workflow_id)
@@ -191,3 +200,16 @@ def verify_handoff(workflow_id: str, field: MemoryField, content: object) -> Non
     reason = _inspect(content)
     if reason:
         _block(workflow_id, field, content, reason)
+    if consumer_id is not None:
+        if (
+            handoff.get("handoff_version") != 1
+            or handoff.get("recipients") != CONSUMERS[field]
+            or consumer_id not in CONSUMERS[field]
+        ):
+            _block(workflow_id, field, content, "MEMORY_RECIPIENT_INVALID")
+        audit_log.append(workflow_id, "memory_handoff_consumed", {
+            "memory_field": field,
+            "agent_id": consumer_id,
+            "handoff_event_id": handoff["event_id"],
+            "content_hash": handoff["content_hash"],
+        })
