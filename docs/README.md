@@ -2,6 +2,10 @@
 
 Updated 29 December 2026 to describe the current worktree implementation.
 
+- [Final project presentation (PowerPoint)](Secure_AI_Agent_Ledger_Final_Presentation.pptx):
+  19 slides covering the project, editable architecture overview, full current
+  diagram, G1-G7 controls, validation snapshot, demo plan, and limitations.
+  Speaker notes include repository sources and scope qualifications.
 - [Architecture and implementation document](Project_Architecture_and_Implementation.docx):
   current components, execution and memory flows, service boundaries, operating
   modes, G1-G7 controls, validation snapshot, and source map. The original

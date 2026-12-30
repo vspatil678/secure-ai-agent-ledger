@@ -18,9 +18,9 @@ validate_config()
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.APP_VERSION,
-    docs_url="/docs" if settings.DEBUG else None,
+    docs_url="/docs" if settings.Secure_AI_Agent_Ledger_DEBUG else None,
     redoc_url=None,
-    openapi_url="/openapi.json" if settings.DEBUG else None,
+    openapi_url="/openapi.json" if settings.Secure_AI_Agent_Ledger_DEBUG else None,
 )
 
 app.include_router(health_router)

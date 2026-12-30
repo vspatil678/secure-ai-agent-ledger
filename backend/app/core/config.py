@@ -11,7 +11,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 class Settings(BaseSettings):
     APP_NAME: str = "Secure AI Agent Ledger"
     APP_VERSION: str = "0.1.0"
-    DEBUG: bool = True
+    Secure_AI_Agent_Ledger_DEBUG: bool = True
     CORS_ALLOW_ORIGINS: str = ""   # comma-separated exact origins; empty disables CORS
 
     LLM_PROVIDER: str = "ollama"
@@ -105,5 +105,5 @@ def validate_evidence_config(config: Settings) -> None:
         raise ValueError("Complete evidence requires configuration: " + ", ".join(missing))
     if config.STORAGE_BACKEND != "postgres" or config.ANCHOR_BACKEND != "besu":
         raise ValueError("Complete evidence requires PostgreSQL and Besu anchoring")
-    if config.DEBUG:
-        raise ValueError("Complete evidence requires DEBUG=false")
+    if config.Secure_AI_Agent_Ledger_DEBUG:
+        raise ValueError("Complete evidence requires Secure_AI_Agent_Ledger_DEBUG=false")

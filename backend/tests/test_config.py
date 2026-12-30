@@ -46,10 +46,10 @@ def test_hardened_profile_rejects_missing_dependencies_and_debug():
             "CHECKPOINT_WRITE_TOKEN", "CHECKPOINT_PUBLIC_KEY", "VERIFIER_URL",
             "VERIFIER_API_TOKEN", "ANCHOR_CONTRACT_ADDRESS", "ANCHOR_PRIVATE_KEY",
         )
-    } | {"STORAGE_BACKEND": "postgres", "ANCHOR_BACKEND": "besu", "DEBUG": True})
-    with pytest.raises(ValueError, match="DEBUG=false"):
+    } | {"STORAGE_BACKEND": "postgres", "ANCHOR_BACKEND": "besu", "Secure_AI_Agent_Ledger_DEBUG": True})
+    with pytest.raises(ValueError, match="Secure_AI_Agent_Ledger_DEBUG=false"):
         config.validate_evidence_config(configured)
-    config.validate_evidence_config(configured.model_copy(update={"DEBUG": False}))
+    config.validate_evidence_config(configured.model_copy(update={"Secure_AI_Agent_Ledger_DEBUG": False}))
 
 
 def test_persistent_memory_requires_a_key_and_durable_storage():

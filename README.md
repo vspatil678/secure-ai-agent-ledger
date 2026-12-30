@@ -129,7 +129,7 @@ Default development behavior is preserved with `REQUIRE_COMPLETE_EVIDENCE=false`
 The dashboard distinguishes **Checks incomplete** from a complete verification
 pass even when no findings were detected. To enforce the monitored-path criteria:
 
-1. Use PostgreSQL, persistent encrypted signing keys, and `DEBUG=false`.
+1. Use PostgreSQL, persistent encrypted signing keys, and `Secure_AI_Agent_Ledger_DEBUG=false`.
 2. Configure backend observer, checkpoint, and verifier connections as described
    in the [observer guide](observation/README.md). Enable checkpoints in all three
    services. Pin all delegation signer public keys in the verifier.
@@ -297,7 +297,7 @@ python -m uvicorn backend.app.main:app --reload --port 8080
 ```
 
 Leave the terminal open. Check `http://127.0.0.1:8080/health`. With
-`DEBUG=true`, interactive API documentation is at
+`Secure_AI_Agent_Ledger_DEBUG=true`, interactive API documentation is at
 `http://127.0.0.1:8080/docs`. To call a protected route there, first use
 `POST /auth/login`, then supply its bearer token through **Authorize**.
 
