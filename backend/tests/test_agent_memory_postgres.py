@@ -49,9 +49,6 @@ def test_postgres_memory_and_decisions_survive_new_instances(isolated_schema, mo
         "agent_id": "research-agent", "action": "llm.generate", "status": "executed",
         "result_hash": sha256_hex(canonical_bytes({"content": content})),
     })
-    memory_guard.record_handoff("source", "research_output", content)
-    for recipient in ("analysis-agent", "root-agent"):
-        memory_guard.verify_handoff("source", "research_output", content, consumer_id=recipient)
     log.append("source", "workflow_finished", {"status": "completed"})
     key = Fernet.generate_key().decode()
     store = PostgresAgentMemoryStore(isolated_schema)

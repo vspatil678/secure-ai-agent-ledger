@@ -63,7 +63,7 @@ def report(verifier, receipts):
 def test_witness_detects_missing_unsealed_non_tool_tail(setup):
     log, _, verifier, _ = setup
     first = log.append(WF, "delegation_selection", {})
-    log.append(WF, "memory_handoff", {})
+    log.append(WF, "outcome", {})
     complete = report(verifier, log.get_workflow(WF))
     assert complete["checkpoint_status"] == "checked"
     assert complete["checkpoint_count"] == 2

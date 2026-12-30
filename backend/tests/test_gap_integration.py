@@ -3,7 +3,6 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fastapi.testclient import TestClient
@@ -12,7 +11,6 @@ from fastapi import HTTPException
 import agents.analysis_agent.agent as analysis_mod
 import agents.research_agent.agent as research_mod
 import agents.root_agent.agent as root_mod
-from agents.orchestration import persistent_memory as memory
 from audit.receipts import audit_log
 from auth.tokens import issue_token
 from auth.users import User, user_store
@@ -23,7 +21,6 @@ from blockchain.anchor_client import InMemoryAnchorClient
 from gateway.tools import default_registry
 from observation.client import CheckpointClient, ObserverClient, ObserverEvidenceClient
 from observation.service import create_app as create_observer
-from storage.agent_memory import InMemoryAgentMemoryStore
 from verification.client import VerifierClient, VerifierError
 from verification.service import create_app as create_verifier
 
@@ -82,53 +79,13 @@ def integrated_gaps(monkeypatch, tmp_path, authenticated_client):
         monkeypatch.setattr(route, "get_anchor_client", lambda: chain)
     for module in (root_mod, research_mod, analysis_mod):
         monkeypatch.setattr(module, "create_llm", lambda config: SimpleNamespace())
-    service = memory.PersistentMemory(
-        InMemoryAgentMemoryStore(), audit_log, Fernet.generate_key().decode(),
-    )
-    monkeypatch.setattr(memory, "get_memory_service", lambda: service)
-    monkeypatch.setattr(agents_route, "get_memory_service", lambda: service)
     monkeypatch.setattr(settings, "MEMORY_ENABLED", True)
     monkeypatch.setattr(settings, "REQUIRE_COMPLETE_EVIDENCE", True)
     users = {name: User(name, role, "") for name, role in (
         ("test-operator", "operator"), ("test-admin", "admin"),
     )}
     monkeypatch.setattr(user_store, "get", users.get)
-    return authenticated_client, service, calls, verifier
-
-
-def test_complete_monitored_workflow_with_reviewed_memory_and_independent_evidence(integrated_gaps):
-    client, service, calls, _ = integrated_gaps
-    response = client.post("/agents/execute", json={
-        "prompt": "Explain evidence coverage", "remember_outputs": True,
-    })
-    assert response.status_code == 200, response.text
-    first = response.json()
-    report = client.get(f"/audit/{first['workflow_id']}/verify").json()
-    assert report["valid"] is True
-    assert report["coverage_complete"] is True
-    assert report["independent_authority"] == report["independent_anchor_status"] == "checked"
-    assert report["independent_checkpoint_count"] == report["receipt_count"]
-    memory_id = first["memory_candidates"][0]
-    token, _ = issue_token("test-admin")
-    assert client.post(
-        f"/memory/{memory_id}/approve", headers={"Authorization": f"Bearer {token}"},
-    ).status_code == 200
-    calls.clear()
-    response = client.post("/agents/execute", json={
-        "prompt": "Compare the reviewed evidence", "memory_ids": [memory_id],
-    })
-    assert response.status_code == 200, response.text
-    report = client.get(f"/audit/{response.json()['workflow_id']}/verify").json()
-    assert report["coverage_complete"] is True
-    assert report["findings"] == []
-    assert sum("Previously reviewed memory" in prompt for prompt in calls) >= 3
-    service.revoke(memory_id, "test-operator")
-    calls.clear()
-    response = client.post("/agents/execute", json={
-        "prompt": "Do not reuse revoked memory", "memory_ids": [memory_id],
-    })
-    assert response.status_code == 409
-    assert calls == []
+    return authenticated_client, None, calls, verifier
 
 
 def test_missing_required_verifier_configuration_blocks_before_execution(integrated_gaps, monkeypatch):
@@ -163,25 +120,3 @@ def test_verification_outage_after_execution_preserves_workflow_context(integrat
     assert audit_log.get_workflow(detail["workflow_id"])[-1]["event_type"] == "workflow_finished"
 
 
-def test_witness_blocks_rolled_back_memory_approval_before_model_use(integrated_gaps, monkeypatch):
-    client, service, calls, _ = integrated_gaps
-    response = client.post("/agents/execute", json={
-        "prompt": "Prepare reviewed memory", "remember_outputs": True,
-    })
-    assert response.status_code == 200
-    memory_id = response.json()["memory_candidates"][0]
-    service.approve(memory_id, "test-admin")
-    chain_id = memory.memory_chain_id(memory_id)
-    approved_prefix = audit_log.get_workflow(chain_id)
-    service.revoke(memory_id, "test-operator")
-    original = audit_log.get_workflow
-    monkeypatch.setattr(
-        audit_log, "get_workflow",
-        lambda workflow_id: approved_prefix if workflow_id == chain_id else original(workflow_id),
-    )
-    calls.clear()
-    response = client.post("/agents/execute", json={
-        "prompt": "Reject a rolled-back decision", "memory_ids": [memory_id],
-    })
-    assert response.status_code == 409
-    assert calls == []

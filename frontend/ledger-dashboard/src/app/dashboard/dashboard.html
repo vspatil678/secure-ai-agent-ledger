@@ -99,11 +99,6 @@
   </section>
   </div>
 
-  <app-memory-panel
-    [disabled]="running()"
-    (selectionChange)="memoryIds.set($event)"
-    (rememberChange)="rememberOutputs.set($event)"
-  />
 
   @if (report(); as rep) {
     <section class="card verification-card">

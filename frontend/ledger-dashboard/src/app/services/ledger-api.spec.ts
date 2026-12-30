@@ -41,12 +41,4 @@ describe('LedgerApi', () => {
     request.flush({ workflow_id: 'workflow' });
   });
 
-  it('sends explicit memory selection and retention consent with a task', () => {
-    api.runTask('hello', 'ollama', ['memory-1'], true).subscribe();
-    const request = http.expectOne(`${API_BASE}/agents/execute`);
-    expect(request.request.body).toEqual({
-      prompt: 'hello', llm_provider: 'ollama', memory_ids: ['memory-1'], remember_outputs: true,
-    });
-    request.flush({ workflow_id: 'workflow' });
-  });
 });

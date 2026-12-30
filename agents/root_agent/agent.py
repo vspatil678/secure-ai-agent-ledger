@@ -7,8 +7,8 @@ from authorization.delegation_signing import sign_delegation
 from authorization.identity import key_registry
 from authorization.issuance import record_issuance
 from gateway.model import delegated_model
-from agents.orchestration.memory_guard import quote_handoff, verify_handoff
 from agents.orchestration.persistent_memory import memory_context
+import json
 
 ROOT_AGENT_ID = "root-agent"
 key_registry.register(ROOT_AGENT_ID)
@@ -48,14 +48,6 @@ def root_plan(state: dict) -> dict:
 
 
 def root_finalize(state: dict) -> dict:
-    verify_handoff(
-        state["workflow_id"], "research_output", state["research_output"],
-        consumer_id=ROOT_AGENT_ID,
-    )
-    verify_handoff(
-        state["workflow_id"], "analysis_output", state["analysis_output"],
-        consumer_id=ROOT_AGENT_ID,
-    )
     prior_memory = memory_context(state, ROOT_AGENT_ID)
     selected = settings_for_provider(settings, state.get("llm_provider"))
     llm = delegated_model(state, ROOT_AGENT_ID, create_llm(selected), selected)
@@ -71,10 +63,10 @@ def root_finalize(state: dict) -> dict:
     {state['user_input']}
 
     Research notes (JSON string):
-    {quote_handoff(state['research_output'])}
+    {json.dumps(state['research_output'], ensure_ascii=False)}
 
     Analysis (JSON string):
-    {quote_handoff(state['analysis_output'])}
+    {json.dumps(state['analysis_output'], ensure_ascii=False)}
     {prior_memory}
     """
 

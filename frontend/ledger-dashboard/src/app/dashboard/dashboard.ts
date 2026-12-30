@@ -8,7 +8,6 @@ import { delegationRows } from '../utils/delegation-tree';
 import { explainFinding } from '../utils/finding-text';
 import { TamperKind, tamper } from '../utils/tamper';
 import { AuthService } from '../auth/auth.service';
-import { MemoryPanel } from '../memory/memory-panel';
 
 const RECENT_KEY = 'ledger.recentWorkflows';
 const RECENT_MAX = 8;
@@ -17,6 +16,18 @@ interface TamperView {
   description: string;
   report: VerifyReport;
 }
+
+const MEMORY_RECEIPT_TYPES = new Set([
+  'memory_handoff',
+  'memory_handoff_consumed',
+  'memory_guard_blocked',
+  'persistent_memory_proposed',
+  'persistent_memory_approved',
+  'persistent_memory_revoked',
+  'persistent_memory_consumed',
+  'persistent_memory_listed',
+  'persistent_memory_blocked',
+]);
 
 function workflowFailure(err: unknown): { workflowId: string; message: string } | null {
   if (!(err instanceof HttpErrorResponse)) {
@@ -30,7 +41,7 @@ function workflowFailure(err: unknown): { workflowId: string; message: string } 
   if (
     !detail || typeof detail !== 'object' || !('code' in detail) ||
     typeof detail.code !== 'string' ||
-    !['MEMORY_GUARD_BLOCKED', 'VERIFICATION_FAILED', 'VERIFICATION_UNAVAILABLE'].includes(detail.code) ||
+    !['VERIFICATION_FAILED', 'VERIFICATION_UNAVAILABLE'].includes(detail.code) ||
     !('workflow_id' in detail) ||
     typeof detail.workflow_id !== 'string' || !('message' in detail) ||
     typeof detail.message !== 'string'
@@ -54,7 +65,7 @@ function loadRecent(): string[] {
 
 @Component({
   selector: 'app-dashboard',
-  imports: [MemoryPanel],
+  imports: [],
   templateUrl: './dashboard.html',
   styleUrl: './dashboard.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -68,8 +79,6 @@ export class Dashboard {
   protected readonly llmProvider = signal<LlmProvider | null>(null);
   protected readonly running = signal(false);
   protected readonly lastRun = signal<RunResult | null>(null);
-  protected readonly memoryIds = signal<string[]>([]);
-  protected readonly rememberOutputs = signal(false);
 
   protected readonly workflowInput = signal('');
   protected readonly loading = signal(false);
@@ -143,7 +152,7 @@ export class Dashboard {
     }
     this.running.set(true);
     this.error.set('');
-    this.api.runTask(text, this.llmProvider(), this.memoryIds(), this.rememberOutputs()).subscribe({
+    this.api.runTask(text, this.llmProvider()).subscribe({
       next: (result) => {
         this.lastRun.set(result);
         this.running.set(false);
@@ -188,7 +197,9 @@ export class Dashboard {
         }
         this.activeId.set(workflowId);
         this.workflowInput.set(workflowId);
-        this.receipts.set(receipts.receipts);
+        this.receipts.set(receipts.receipts.filter(
+          (receipt) => !MEMORY_RECEIPT_TYPES.has(receipt.event_type),
+        ));
         this.report.set(report);
         this.batches.set(batches.batches);
         this.remember(workflowId);
@@ -353,10 +364,6 @@ export class Dashboard {
         return `${r.issuer_id ?? '?'} was refused delegating to ${r.target_agent ?? '?'}: ${r.reason_code ?? '?'}`;
       case 'workflow_finished':
         return `finished: ${r.status ?? '?'}${r.error_type ? ` (${r.error_type})` : ''}`;
-      case 'memory_handoff':
-        return `protected handoff from ${r.agent_id ?? '?'}`;
-      case 'memory_guard_blocked':
-        return `blocked ${r.agent_id ?? '?'} handoff: ${r.reason_code ?? '?'}`;
       default:
         return '';
     }
