@@ -1,9 +1,12 @@
+import logging
+
 from fastapi import Depends, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from auth.tokens import decode_token
 from auth.users import ROLE_RANK, User, user_store
 
+logger = logging.getLogger(__name__)
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
@@ -26,6 +29,7 @@ def get_current_user(
     try:
         user = user_store.get(username)
     except Exception:
+        logger.exception("Auth user_store.get failed for username=%s", username)
         raise HTTPException(status_code=503, detail="Authentication service unavailable") from None
     # The role is always read from the store, never from the token.
     if user is None or user.disabled:

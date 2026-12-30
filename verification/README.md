@@ -73,8 +73,9 @@ configuration loaded, then add `--apply` to actually replay:
 .\.venv\Scripts\python.exe -m observation.replay_checkpoints --workflow <workflow-id> --apply
 ```
 
-Replay verifies the signed chain and rejects legacy or modified receipts; it
-does not recreate missing evidence. Existing uncheckpointed workflows remain
+Replay verifies the whole signed chain and rejects modified receipts. It skips
+any leading receipts written before checkpointing was enabled, and it does not
+recreate missing evidence. Existing uncheckpointed workflows remain
 writable but continue without checkpoints, and their coverage is partial.
 New workflows are checkpointed from their first receipt. A checkpointed
 workflow cannot be appended if the backend witness is disabled.

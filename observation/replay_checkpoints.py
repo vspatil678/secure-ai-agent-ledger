@@ -9,7 +9,10 @@ def replay(workflow_id: str, *, apply: bool) -> int:
     receipts = audit_log.get_workflow(workflow_id)
     if not receipts:
         raise ValueError("No receipts found for this workflow")
-    if any(receipt.get("checkpoint_version") != 1 for receipt in receipts):
+    # Receipts written before checkpointing was enabled can only form a leading prefix.
+    start = next((i for i, r in enumerate(receipts) if r.get("checkpoint_version") == 1), len(receipts))
+    checkpointed = receipts[start:]
+    if not checkpointed or any(r.get("checkpoint_version") != 1 for r in checkpointed):
         raise ValueError("Workflow contains receipts that were not configured for checkpoints")
     problems = [item for item in verify_chain(receipts) if item["code"] != "INTENT_WITHOUT_OUTCOME"]
     if problems:
@@ -18,9 +21,9 @@ def replay(workflow_id: str, *, apply: bool) -> int:
         witness = CheckpointClient(
             settings.CHECKPOINT_URL, settings.CHECKPOINT_WRITE_TOKEN, settings.CHECKPOINT_PUBLIC_KEY,
         )
-        for receipt in receipts:
+        for receipt in checkpointed:
             witness.record(receipt)
-    return len(receipts)
+    return len(checkpointed)
 
 
 def main() -> None:

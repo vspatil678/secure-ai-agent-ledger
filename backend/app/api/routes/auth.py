@@ -1,3 +1,5 @@
+import logging
+
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 from audit.system import record_system_event
@@ -8,6 +10,7 @@ from auth.tokens import issue_token
 from auth.users import User, user_store
 from backend.app.core.config import settings
 
+logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
 limiter = LoginLimiter(settings.LOGIN_MAX_FAILURES, settings.LOGIN_LOCKOUT_SECONDS)
@@ -43,6 +46,7 @@ def login(body: LoginRequest, request: Request, response: Response):
     try:
         user = user_store.get(username)
     except Exception:
+        logger.exception("Auth user_store.get failed for username=%s", username)
         raise HTTPException(status_code=503, detail="Authentication service unavailable") from None
 
     # Always run a password check, even for unknown users, so timing is similar.
@@ -65,6 +69,7 @@ def login(body: LoginRequest, request: Request, response: Response):
     try:
         record_system_event("login_succeeded", {"username": user.username, "role": user.role})
     except Exception:
+        logger.exception("Could not record login_succeeded for username=%s", user.username)
         raise HTTPException(
             status_code=503, detail="Sign-in is unavailable because the audit log is down."
         ) from None

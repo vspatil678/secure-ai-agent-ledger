@@ -95,6 +95,32 @@ def test_missing_checkpoint_is_reported_and_failed_write_is_not_success(setup, m
     assert not report(verifier, log.get_workflow(WF))["findings"]
 
 
+def test_replay_skips_only_a_leading_uncheckpointed_prefix(setup, monkeypatch):
+    log, _, _, writer = setup
+    recorded = []
+
+    class Recorder:
+        def record(self, receipt):
+            recorded.append(receipt["sequence_no"])
+
+    mixed = AuditLog()
+    mixed.append(WF, "delegation_selection", {})
+    legacy = mixed.get_workflow(WF)
+    log.append(WF, "outcome", {})
+    checkpointed = log.get_workflow(WF)
+    monkeypatch.setattr(replay_checkpoints, "audit_log", log)
+    monkeypatch.setattr(replay_checkpoints, "CheckpointClient", lambda *_args: Recorder())
+    monkeypatch.setattr(replay_checkpoints, "verify_chain", lambda _receipts: [])
+
+    monkeypatch.setattr(log, "get_workflow", lambda _wf: legacy + checkpointed)
+    assert replay_checkpoints.replay(WF, apply=True) == 1
+    assert recorded == [checkpointed[0]["sequence_no"]]
+
+    monkeypatch.setattr(log, "get_workflow", lambda _wf: checkpointed + legacy)
+    with pytest.raises(ValueError, match="not configured"):
+        replay_checkpoints.replay(WF, apply=True)
+
+
 def test_checkpoint_retries_are_idempotent_and_conflicts_rejected(setup):
     log, server, _, writer = setup
     receipt = log.append(WF, "delegation_selection", {})
