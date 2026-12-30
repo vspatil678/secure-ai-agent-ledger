@@ -31,12 +31,12 @@ The backend also reports `coverage_complete` separately from `valid`.
 
 Recipient-bound version-1 handoffs and their consumption receipts are checked
 for source linkage, recipient, ordering, and expected consumption on completed
-workflows. Persistent-memory consumption includes signed proposal/approval
-history, ownership and expiry evidence. In checkpoint mode the verifier also
-compares that history to independently fetched memory-chain checkpoints as of
-consumption, exposing an omitted witnessed decision. This assumes comparable
-service clocks; synchronize clocks in deployments. It does not independently
-rerun content scanning or prove factual accuracy.
+workflows. The verifier also contains checks for persistent-memory consumption
+and, in checkpoint mode, its independently fetched decision history. These
+checks do not make persistent memory usable through the current API or
+dashboard, which lack memory selection and review. Checkpoint comparisons
+assume comparable service clocks; synchronize clocks in deployments. The
+verifier does not independently rerun content scanning or prove factual accuracy.
 
 An optional checkpoint mode witnesses each signed receipt in the observer's
 separate SQLite store. The verifier compares those attestations with the

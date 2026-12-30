@@ -20,9 +20,9 @@ Optional independently stored receipt checkpoints are described in the
 [verifier guide](../verification/README.md); they require additional
 configuration and do not enforce an agent network boundary.
 The checkpoint writer can also request a signed `POST /checkpoints/head`
-confirmation of an expected sequence/hash. Hardened persistent-memory reads
-use this before sending content to a model so that an older, otherwise valid
-approval cannot hide an independently witnessed revocation.
+confirmation of an expected sequence/hash. The persistent-memory service
+contains a hardened-read check using this confirmation, but persistent-memory
+selection and review are not currently exposed by the API or dashboard.
 
 ## Local setup
 

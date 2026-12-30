@@ -29,8 +29,9 @@ single-validator development network.
   anchors, and layered verification reports.
 - A separate tool observer and public-key-only verifier that reconcile
   independent execution evidence and can independently read Besu anchors.
-- Opt-in encrypted, account-owned persistent agent memory with a separate
-  admin review, expiry, revocation, source checks, and audited reads/reuse.
+- Persistent-memory storage and review components are present, but the
+  execution API and dashboard do not currently expose an end-to-end memory
+  workflow. Do not rely on enabling `MEMORY_ENABLED` to provide one.
 - An optional complete-evidence profile that requires receipt witnessing,
   independent verification, and anchoring for a successful execution response.
 - PostgreSQL-backed persistence, a local development chain, and automated
@@ -95,13 +96,15 @@ Gemini sends the prompt and agent-generated content to Google. Use it only with
 data you are authorized to send to that provider. An Ollama endpoint is local
 only if `OLLAMA_BASE_URL` points to a local service.
 
-The memory guard applies to temporary research and analysis text, not a
-persistent memory database, the user prompt, or the final answer. It can miss
-semantic or disguised poisoning and can block benign discussion of attacks.
+The handoff guard checks temporary research and analysis text, not the user
+prompt or the final answer. The separate persistent-memory service also uses
+its content scanner, but is not integrated into the app's memory workflow.
+The scanner can miss semantic or disguised poisoning and can block benign
+discussion of attacks.
 Hashes are not encryption. A compromised gateway, signer, or observer is outside
 the handoff-provenance guarantee.
 
-See the [current architecture diagram](docs/project-architecture-current.svg)
+See the [current architecture guide](docs/docs/architecture/README.md)
 and [verifier guide](verification/README.md) for historical authority coverage
 and its limitations. Optional receipt checkpoints detect missing witnessed
 records; they do not prevent bypassing the gateway. The local services remain
@@ -110,8 +113,9 @@ under the same operator.
 ## Gap controls and their acceptance boundary
 
 The controls address the monitored prototype path, not universal agent security.
-The [combined evaluation](evaluation/README.md) reports tested coverage for
-G1-G7 without treating skipped tests or unavailable checks as a complete pass.
+The [combined evaluation](evaluation/README.md) references two test modules
+that are absent from this checkout, so its earlier G1-G7 results must not be
+treated as a current passing result.
 
 | Gap | Enforced control | Remaining boundary |
 | --- | --- | --- |
@@ -120,8 +124,8 @@ G1-G7 without treating skipped tests or unavailable checks as a complete pass.
 | G3: revoked permissions | Revocation checked before execution. | Revocation does not cancel an already in-flight operation. |
 | G4: independent verification | Authenticated verifier capability preflight and mandatory complete authority/checkpoint/anchor coverage in hardened mode. | Separate processes are not separately administered infrastructure; configure independent owners for that claim. |
 | G5: cross-agent trust | Recipient-bound handoffs, source signatures/hashes, and signed consumption receipts checked locally and independently. | Authentic content is not necessarily accurate; review and prompt boundaries are not semantic proofs. |
-| G6: memory poisoning | Encrypted persistent memory, account isolation, explicit selection, different-admin approval, expiry/revocation, source revalidation, and bounded heuristic scanning before use. | Approval and pattern scanning cannot detect every misleading statement or injection. |
-| G7: combined evaluation | Repeatable grouped regression/integration evaluation, including isolated PostgreSQL persistence tests. | Mock-model/in-memory-anchor results are not external-model quality or live-Besu deployment certification. |
+| G6: memory poisoning | Handoff scanning and persistent-memory service components exist. | Persistent-memory API and dashboard integration are missing; review and reuse are not available end to end. |
+| G7: combined evaluation | A grouped regression/integration runner is present. | The runner references missing test modules; earlier passing results do not establish current coverage. |
 
 ### Complete evidence, locally or after deployment
 
@@ -156,55 +160,17 @@ except through the observer. The included single-validator chain remains a
 development chain; no production consensus or network-isolation certification
 is implied.
 
-### Persistent memory setup and use
+### Persistent memory status
 
-Memory is disabled by default and is **opt-in per run**, not automatic learning.
-For local use and deployment alike:
+The optional persistent-memory service, schema, and verification components
+exist, but the current task request has no memory selection or save fields, and
+there are no memory-management API routes or dashboard controls. Setting
+`MEMORY_ENABLED=true` does not make the feature usable through the app.
+Leave it disabled until the integration and its tests are implemented.
 
-1. Apply the updated schema using `python -m database.init_db` against the
-   intended database after backup/review. The application role receives only
-   `SELECT, INSERT` on the new append-only `agent_memories` table.
-2. Set `MEMORY_ENABLED=true`, `STORAGE_BACKEND=postgres`, and
-   `MEMORY_RETENTION_DAYS=30` (configurable from 1 to 365).
-3. Generate a Fernet key once and store it as `MEMORY_ENCRYPTION_KEY` in protected
-   backend configuration, never in source control. For example, assign without
-   printing it to the terminal:
-
-   ```powershell
-   $env:MEMORY_ENCRYPTION_KEY = & .\.venv\Scripts\python.exe -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
-   ```
-
-   Preserve this key securely across restarts and back it up separately.
-   Replacing it makes existing content unreadable; key rotation needs an
-   explicit migration, not regeneration on startup.
-4. Restart the backend. In the dashboard select **Refresh memory**, then enable
-   **Save this run's research and analysis for review** before a task. Successful
-   runs create pending candidates from verified handoffs, up to 8,000 characters
-   each. Larger or rejected outputs produce an explicit save error; an earlier
-   candidate may already have been saved and remains pending.
-5. A **different admin account** reviews and approves candidates. The owner
-   explicitly selects up to five approved entries for a later run. Ownership,
-   source evidence, content integrity, expiry, and current decision state are
-   rechecked before each consuming agent. Owners/operators or admins can revoke
-   entries; stale review decisions cannot overwrite a concurrent decision.
-   In complete-evidence mode, the observer must also confirm the current
-   decision head before content reaches a model, rejecting a locally rolled-back
-   approval.
-
-Roles control permissions; the authenticated username controls ownership.
-Two people using different accounts with the same role do not share memory.
-Two people sharing the same login cannot be distinguished: provision unique
-accounts. Admins can review other accounts' content; ordinary accounts cannot.
-The UI shows the most recent 50 entries (the API accepts `limit` up to 100).
-Refreshing does not automatically select or send any content to a model.
-
-Content is encrypted at rest; audit receipts contain hashes, IDs, decisions,
-and signed approval history, not plaintext memory. Reuse sends selected content
-to the configured provider, including Gemini when chosen. Expiry prevents reuse
-but is **not physical deletion**: database/backups and audit metadata remain.
-Define and implement an authorized retention/purge procedure before storing
-regulated or confidential production data. Source receipt/key loss blocks
-reuse. Concurrent revocation cannot recall data already sent to a model.
+The separate `STORAGE_BACKEND=memory` setting selects ephemeral application
+storage; it is not persistent agent memory. Its user store starts empty on each
+process start. The PostgreSQL user-management command does not populate it.
 
 ## Installation: Windows and PowerShell
 
@@ -234,8 +200,8 @@ Keep `.env`, passwords, API keys, private keys, and generated key files private.
 
 ### 3. Configure the local services
 
-Edit `.env`. The example does not include every required setting; add the
-following values, replacing each placeholder with your own:
+Edit `.env` and fill in the required values shown below, replacing each
+placeholder with your own. The template includes these settings:
 
 ```dotenv
 POSTGRES_USER=<database-admin>
@@ -281,10 +247,15 @@ changes the configured database. The user command creates or updates an
 account and prompts for its password twice (minimum 12 characters). It
 requires `DATABASE_ADMIN_URL`. Roles are `viewer`, `operator`, and `admin`.
 
-The memory storage backend has a separate in-memory user store; creating a
-PostgreSQL user does not populate it.
+The memory storage backend has a separate, initially empty in-memory user
+store; creating a PostgreSQL user does not populate it. The named
+`ledger-viewer`, `ledger-operator`, and `ledger-admin` accounts exist only in
+an isolated authentication test fixture and are not application login accounts.
 
 ### 5. Start the API
+
+After first-time setup, VS Code users on Windows can start all services at once
+with the [workspace task](.vscode/README.md#start-all-services).
 
 First configure and start the separate observer and verifier using the
 [observer setup guide](observation/README.md). Without them, model/tool

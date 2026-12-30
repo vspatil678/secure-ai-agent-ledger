@@ -24,18 +24,22 @@ an alternate output directory where supported, and authorization before running.
 
 ## Combined gap-control acceptance evaluation
 
+The runner currently references `backend/tests/test_memory_guard.py` and
+`backend/tests/test_persistent_memory.py`, which are absent from this checkout.
+The command therefore fails until those suites are restored or the runner is
+updated. Do not treat historical grouped results as current coverage.
+
 ```powershell
 python -m evaluation.gaps
 ```
 
-This runs the selected backend regression suites in one pytest process and
-prints JSON with per-gap test counts and `passed`, `failed`, `incomplete`, or
-`not_run` results. G7 includes a complete monitored workflow through the real
-observer/checkpoint/verifier application code, including reviewed memory reuse
-and revocation. Model responses and anchors are test doubles; this is not a
-live-provider quality benchmark or live-Besu test. Groups overlap.
+When its selected suites are available, this runs them in one pytest process
+and prints JSON with per-gap test counts and `passed`, `failed`, `incomplete`,
+or `not_run` results. The integration tests exercise observer, checkpoint, and
+verifier code using model and anchor test doubles; they do not establish an
+end-to-end persistent-memory workflow. Groups overlap.
 
-G6 includes PostgreSQL persistence/schema/decision tests. They are skipped
+The selected PostgreSQL persistence/schema/decision tests are skipped
 unless `LEDGER_ISOLATED_TEST_DSN` explicitly names an isolated test database.
 The evaluator exits nonzero when any group is incomplete, including skips.
 Provision an isolated PostgreSQL instance and supply its DSN through protected

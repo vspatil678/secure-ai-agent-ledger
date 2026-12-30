@@ -1,0 +1,109 @@
+// Starts the local app, one terminal per service. See .vscode/README.md.
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start ledger app",
+      "dependsOn": [
+        "ledger: containers",
+        "ledger: observer",
+        "ledger: verifier",
+        "ledger: backend",
+        "ledger: frontend"
+      ],
+      "dependsOrder": "sequence",
+      "runOptions": { "runOn": "folderOpen", "instanceLimit": 1 },
+      "problemMatcher": []
+    },
+    {
+      "label": "ledger: containers",
+      "type": "process",
+      "command": "docker",
+      "args": ["compose", "up", "-d", "--wait", "postgres", "besu"],
+      "problemMatcher": []
+    },
+    {
+      "label": "ledger: observer",
+      "type": "process",
+      "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m", "uvicorn", "observation.service:create_app", "--factory",
+        "--host", "127.0.0.1", "--port", "8082",
+        "--env-file", "${env:LOCALAPPDATA}\\secure-ai-agent-ledger-observer\\observer.env"
+      ],
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "ledger" },
+      "problemMatcher": {
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Started server process",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "ledger: verifier",
+      "type": "process",
+      "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m", "uvicorn", "verification.service:create_app", "--factory",
+        "--host", "127.0.0.1", "--port", "8081",
+        "--env-file", "${env:LOCALAPPDATA}\\secure-ai-agent-ledger-observer\\verifier.env"
+      ],
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "ledger" },
+      "problemMatcher": {
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Started server process",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "ledger: backend",
+      "type": "process",
+      "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
+      "args": [
+        "-m", "uvicorn", "backend.app.main:app", "--reload",
+        "--host", "127.0.0.1", "--port", "8080"
+      ],
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "ledger" },
+      "problemMatcher": {
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Started reloader process",
+          "endsPattern": "Application startup complete"
+        }
+      }
+    },
+    {
+      "label": "ledger: frontend",
+      "type": "shell",
+      "command": "npm.cmd start",
+      "options": { "cwd": "${workspaceFolder}\\frontend\\ledger-dashboard" },
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "group": "ledger" },
+      "problemMatcher": {
+        "pattern": { "regexp": "^$" },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Building",
+          "endsPattern": "Local:|bundle generation failed"
+        }
+      }
+    },
+    {
+      "label": "ledger: frontend production build",
+      "type": "shell",
+      "command": "npm.cmd run build -- --configuration production",
+      "options": { "cwd": "${workspaceFolder}\\frontend\\ledger-dashboard" },
+      "group": "build",
+      "problemMatcher": []
+    }
+  ]
+}

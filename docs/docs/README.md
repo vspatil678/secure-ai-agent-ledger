@@ -1,5 +1,6 @@
-# Documentation placeholders
+# Documentation
 
-[architecture/](architecture/README.md) and [research/](research/README.md)
-are currently placeholder directories. For the implemented execution flow,
-start with the [repository README](../../README.md#execution-flow).
+The [architecture guide](architecture/README.md) describes the current
+implementation and known gaps. [Research](research/README.md) points to the
+evaluation materials. See the [documentation index](../README.md) for developer
+setup and historical artifacts.

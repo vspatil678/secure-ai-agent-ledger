@@ -1,33 +1,41 @@
 # Documentation directory
 
-Updated 29 December 2026 to describe the current worktree implementation.
+## Current documentation
 
-- [Final project presentation (PowerPoint)](Secure_AI_Agent_Ledger_Final_Presentation.pptx):
-  19 slides covering the project, editable architecture overview, full current
-  diagram, G1-G7 controls, validation snapshot, demo plan, and limitations.
-  Speaker notes include repository sources and scope qualifications.
-- [Architecture and implementation document](Project_Architecture_and_Implementation.docx):
-  current components, execution and memory flows, service boundaries, operating
-  modes, G1-G7 controls, validation snapshot, and source map. The original
-  presentation figure is retained inside the document as a historical comparison.
-- [Editable architecture diagram (SVG)](project-architecture-current.svg):
-  execution, reviewed persistent memory, and independent evidence/verification.
-- [Architecture diagram (PNG)](project-architecture-current.png):
-  high-resolution export of the same SVG, also embedded in the Word document.
+- [Architecture and implementation](docs/architecture/README.md): current
+  service boundaries, execution flow, storage, and known integration gaps.
+- [Developer installation](../README.md#installation-windows-and-powershell):
+  prerequisites and the full Windows setup.
+- [Workspace tasks](../.vscode/README.md): start an initialized local setup or
+  build the dashboard for production.
 
-The diagram distinguishes logical backend components from the separately
-running observer and public-key-only verifier. It also distinguishes optional
-development checks from `REQUIRE_COMPLETE_EVIDENCE=true`, including witnessed
-memory-head confirmation before model use. Persistent memory is opt-in and
-account-owned; sharing a role does not share content.
+## Developer quick start
 
-Implemented and tested controls apply to the monitored prototype path. They
-do not establish independent administrative ownership, universal poisoning
-detection, or production network/consensus certification. The validation
-figures in the document are a dated implementation-session snapshot, not a
-new live-service assessment.
+1. Install Python 3.12, Node.js/npm, Docker Desktop, and the selected model
+   provider. Follow the [installation guide](../README.md#installation-windows-and-powershell)
+   to create the virtual environment and install dependencies.
+2. Copy `.env.example` to `.env` only for a new setup; configure the database,
+   authentication secret, signing keys, and provider. Never commit secrets.
+3. Start PostgreSQL, initialize the intended database, and create real local
+   accounts using the commands in the installation guide.
+4. Configure the separate observer and verifier using the
+   [observer guide](../observation/README.md). Their credentials belong in
+   protected service-specific configuration.
+5. Start the backend and dashboard as described in the installation guide, or
+   use the [VS Code startup task](../.vscode/README.md) once initialized.
 
-See the [observer guide](../observation/README.md) and
-[verifier guide](../verification/README.md) for configuration and limitations.
-The maintained installation sequence is in the
-[repository README](../README.md), with module guides beside the code.
+The in-memory application store starts with no login users. The
+`ledger-viewer`, `ledger-operator`, and `ledger-admin` users are test fixtures
+only; they are not provisioned when the application starts. Persistent agent
+memory is a different feature and is not currently integrated end to end.
+
+## Historical artifacts
+
+The [Word document](Project_Architecture_and_Implementation.docx),
+[presentation](Secure_AI_Agent_Ledger_Final_Presentation.pptx), and
+diagrams ([SVG](project-architecture-current.svg), [PNG](project-architecture-current.png))
+are historical snapshots, **not current implementation documentation**.
+They incorrectly describe a working persistent-memory API and dashboard and
+include validation figures that have not been verified against this checkout.
+Use the maintained architecture guide above instead; do not use the historical
+memory demonstration or G1-G7 results as evidence of current behavior.

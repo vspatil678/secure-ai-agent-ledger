@@ -5,11 +5,13 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 
+import auth.deps as auth_deps
 import backend.app.api.routes.agents as agents_route
+import backend.app.api.routes.auth as auth_route
 from auth.passwords import hash_password, verify_password
 from auth.ratelimit import LoginLimiter
 from auth.tokens import ALGORITHM, AUDIENCE, issue_token
-from auth.users import User, user_store
+from auth.users import InMemoryUserStore, User, user_store
 from backend.app.api.routes.auth import limiter
 from backend.app.core.config import settings
 from backend.app.main import app
@@ -31,6 +33,16 @@ def _reset_limiter():
     limiter.clear()
     yield
     limiter.clear()
+
+
+@pytest.fixture
+def mock_ledger_users(monkeypatch):
+    store = InMemoryUserStore()
+    for role in ("viewer", "operator", "admin"):
+        store.put(User(f"ledger-{role}", role, HASH))
+    monkeypatch.setattr(auth_route, "user_store", store)
+    monkeypatch.setattr(auth_deps, "user_store", store)
+    return store
 
 
 def login(username, password=PASSWORD):
@@ -80,6 +92,15 @@ def test_login_success():
     assert body["expires_in"] == settings.AUTH_TOKEN_TTL_MINUTES * 60
     assert response.headers["cache-control"] == "no-store"
     assert me(body["access_token"]).json() == {"username": "operator-1", "role": "operator"}
+
+
+@pytest.mark.parametrize("role", ("viewer", "operator", "admin"))
+def test_mock_ledger_users_can_authenticate(mock_ledger_users, role):
+    username = f"ledger-{role}"
+    response = login(username)
+    assert response.status_code == 200
+    assert response.json()["role"] == role
+    assert me(response.json()["access_token"]).json() == {"username": username, "role": role}
 
 
 def test_login_failures_are_indistinguishable():
