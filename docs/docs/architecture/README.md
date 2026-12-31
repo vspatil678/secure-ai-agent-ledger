@@ -46,6 +46,7 @@ as deployed credentials.
 
 The grouped evaluation runner currently references absent
 `test_memory_guard.py` and `test_persistent_memory.py` modules. Historical
-passing counts and diagrams therefore do not establish the current checkout's
-coverage. See the [documentation index](../../README.md#historical-artifacts)
-before using the older Word document, presentation, or diagrams.
+passing counts therefore do not establish the current checkout's coverage.
+The [documentation index](../../README.md) links to the refreshed Word
+document, presentation, and diagrams. Their dated test snapshot does not
+certify a running deployment; Figure 2 in the Word document is historical.

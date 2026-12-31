@@ -324,6 +324,12 @@ backend tests. PostgreSQL and chain integration tests are opt-in via
 `RUN_DB_TESTS=1` and `RUN_CHAIN_TESTS=1`; they can write to the configured
 database or chain, so use dedicated test services and explicit approval.
 
+GitHub Actions runs backend tests on Windows and frontend tests plus a
+production build on Linux for pushes and pull requests. The CI jobs do not
+configure external PostgreSQL, Besu, or model providers, so opt-in integration
+tests are skipped; a passing CI run does not verify those services or deploy
+the application.
+
 `python -m audit.seal_system` seals pending system authentication receipts;
 `python -m audit.sweep` seals and optionally anchors idle workflows. Run
 maintenance with the intended persistent database and key configuration;

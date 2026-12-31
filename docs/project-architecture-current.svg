@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1160" viewBox="0 0 1600 1160" role="img" aria-labelledby="title description">
   <title id="title">Secure AI Agent Ledger - current implementation architecture</title>
-  <desc id="description">An Angular dashboard calls a role-controlled FastAPI backend. Backend LangGraph agents use recipient-bound handoffs and a policy gateway; all mediated model and registered tool calls run through a separate observer. Optional account-owned persistent memory uses encrypted PostgreSQL entries, a different admin's approval, expiry, revocation and audited reuse. In hardened mode the observer confirms the latest witnessed memory decision before model use. Signed receipts and batches, observer evidence, receipt checkpoints and Besu anchors are checked by a separate public-key-only verifier. Complete-evidence mode requires configured verifier capabilities, witnessed receipts, and successful final sealed and anchored verification. Local process separation is not independent administrative ownership.</desc>
+  <desc id="description">An Angular dashboard calls a role-controlled FastAPI backend. Backend LangGraph agents use recipient-bound handoffs and a policy gateway; mediated model and registered tool calls run through a separate observer. Persistent-memory service and storage components exist, but the API and dashboard do not expose an end-to-end memory workflow. Signed receipts and batches, observer evidence, optional receipt checkpoints and configured Besu anchors are checked by a separate public-key-only verifier. Complete-evidence mode requires configured verifier capabilities, witnessed receipts, and successful final sealed and anchored verification. Local process separation is not independent administrative ownership.</desc>
   <defs>
     <marker id="call-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#2563eb"/></marker>
     <marker id="evidence-arrow" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0 0 L9 4.5 L0 9 Z" fill="#15803d"/></marker>
@@ -23,8 +23,8 @@
   </defs>
   <rect class="background" width="1600" height="1160"/>
   <text class="title" x="48" y="43">Secure AI Agent Ledger - current implementation</text>
-  <text class="body" x="1330" y="41">29 December 2026</text>
-  <text class="body" x="48" y="72">Cloud-neutral local services. Complete evidence and reviewed persistent memory are opt-in, not assumed active.</text>
+  <text class="body" x="1330" y="41">31 December 2026</text>
+  <text class="body" x="48" y="72">Local development architecture. Complete evidence is optional; persistent-memory integration is incomplete.</text>
 
   <rect class="plane" x="32" y="103" width="1536" height="310" rx="14"/>
   <text class="heading" x="54" y="132">Execution path</text>
@@ -32,11 +32,11 @@
   <text class="note" x="337" y="166">BACKEND PROCESS :8080 - logical components, not separate gateway services</text>
   <rect class="box" x="60" y="185" width="220" height="92" rx="9"/>
   <text class="label" x="77" y="215">Angular dashboard</text>
-  <text class="body" x="77" y="240">Task / audit / memory UI</text>
+  <text class="body" x="77" y="240">Task / audit / verification UI</text>
   <text class="body" x="77" y="262">Signed-in account + role</text>
   <rect class="box" x="345" y="185" width="210" height="92" rx="9"/>
   <text class="label" x="361" y="215">FastAPI + RBAC</text>
-  <text class="body" x="361" y="240">Tasks / audit / memory</text>
+  <text class="body" x="361" y="240">Tasks / audit / admin</text>
   <text class="body" x="361" y="262">Roles + account identity</text>
   <rect class="box" x="595" y="185" width="210" height="92" rx="9"/>
   <text class="label" x="611" y="215">LangGraph agents</text>
@@ -55,7 +55,7 @@
   <text class="body" x="1187" y="262">Mediated model + registered tool calls</text>
   <rect class="box" x="1170" y="307" width="370" height="68" rx="9"/>
   <text class="label" x="1187" y="334">Ollama / Gemini + local text tools</text>
-  <text class="body" x="1187" y="358">Provider receives prompt + selected memory</text>
+  <text class="body" x="1187" y="358">Provider receives task and agent content</text>
   <path class="call" d="M280 231 H345"/>
   <path class="call" d="M555 231 H595"/>
   <path class="call" d="M805 231 H845"/>
@@ -64,46 +64,40 @@
   <path class="call" d="M1355 277 V307"/>
 
   <rect class="plane" x="32" y="437" width="1536" height="257" rx="14"/>
-  <text class="heading" x="54" y="469">Persistent memory - optional backend feature (MEMORY_ENABLED)</text>
+  <text class="heading" x="54" y="469">Storage, access, and persistent-memory integration status</text>
   <rect class="guard" x="60" y="499" width="300" height="158" rx="9"/>
-  <text class="label" x="77" y="530">Review + explicit selection</text>
-  <text class="body" x="77" y="557">Opt-in save after a completed run</text>
-  <text class="body" x="77" y="580">Different admin approves owner data</text>
-  <text class="body" x="77" y="603">Owner selects up to five entries</text>
-  <text class="body" x="77" y="626">30-day default expiry (1-365 days)</text>
+  <text class="label" x="77" y="530">Handoff protection</text>
+  <text class="body" x="77" y="557">Checks source and recipient</text>
+  <text class="body" x="77" y="580">Scans selected suspicious patterns</text>
+  <text class="body" x="77" y="603">Records consumption evidence</text>
+  <text class="body" x="77" y="626">Does not establish factual truth</text>
   <rect class="guard" x="405" y="499" width="410" height="158" rx="9"/>
-  <text class="label" x="423" y="530">Persistent-memory service</text>
-  <text class="body" x="423" y="557">Revalidate owner / source / digest / scan</text>
-  <text class="body" x="423" y="580">Reject pending / expired / revoked entries</text>
-  <text class="body" x="423" y="603">Hardened: confirm current witnessed head</text>
-  <text class="body" x="423" y="626">Audit reads and every consuming agent</text>
+  <text class="label" x="423" y="530">Persistent memory: incomplete</text>
+  <text class="body" x="423" y="557">Service and storage components exist</text>
+  <text class="body" x="423" y="580">Task API has no save / selection fields</text>
+  <text class="body" x="423" y="603">No memory review or selection UI</text>
+  <text class="body" x="423" y="626">Enabling the flag does not wire the flow</text>
   <rect class="data" x="860" y="499" width="345" height="158" rx="9"/>
-  <text class="label" x="877" y="530">PostgreSQL: agent_memories</text>
-  <text class="body" x="877" y="557">Fernet-encrypted content</text>
-  <text class="body" x="877" y="580">Immutable entries; signed decisions</text>
-  <text class="body" x="877" y="603">Encryption key outside the database</text>
-  <text class="body" x="877" y="626">Expiry prevents reuse, not deletion</text>
+  <text class="label" x="877" y="530">Application storage</text>
+  <text class="body" x="877" y="557">PostgreSQL for persistent data</text>
+  <text class="body" x="877" y="580">In-memory backend is ephemeral</text>
+  <text class="body" x="877" y="603">Its user store starts empty</text>
+  <text class="body" x="877" y="626">Real accounts require provisioning</text>
   <rect class="config" x="1250" y="499" width="290" height="158" rx="9"/>
   <text class="label" x="1267" y="530">Keys + protected config</text>
   <text class="body" x="1267" y="554">Scoped service credentials</text>
   <text class="body" x="1267" y="576">Gateway: signing keys</text>
   <text class="body" x="1267" y="598">Observer: own signing key</text>
   <text class="body" x="1267" y="620">Verifier: pinned public keys only</text>
-  <text class="body" x="1267" y="642">Memory: preserved Fernet key</text>
-  <path class="call" d="M450 277 V424 H44 V486 H210 V499"/>
-  <text class="note" x="240" y="420">review / revoke</text>
-  <path class="call" d="M1090 342 H1138 V486 H610 V499"/>
-  <text class="note" x="1150" y="428">per-agent memory reads</text>
-  <path class="call" d="M360 579 H405"/>
-  <path class="call" d="M815 579 H860"/>
-  <text class="note" x="60" y="681">Ownership is the authenticated username, not the role. Approved content is still untrusted reference data; no automatic learning or cross-user sharing.</text>
+  <text class="body" x="1267" y="642">No default application users</text>
+  <text class="note" x="60" y="681">Boxes describe current components and limitations, not a connected persistent-memory workflow.</text>
 
   <rect class="plane" x="32" y="718" width="1536" height="292" rx="14"/>
   <text class="heading" x="54" y="749">Evidence + independent verification</text>
   <rect class="data" x="60" y="793" width="300" height="126" rx="9"/>
   <text class="label" x="77" y="824">PostgreSQL / backend state</text>
   <text class="body" x="77" y="852">Signed receipts + Merkle batches</text>
-  <text class="body" x="77" y="875">Handoffs + memory decisions</text>
+  <text class="body" x="77" y="875">Handoffs + authorization decisions</text>
   <text class="body" x="77" y="898">Users / revocations / replay state</text>
   <rect class="data" x="410" y="793" width="300" height="126" rx="9"/>
   <text class="label" x="427" y="824">Besu batch anchors</text>
@@ -113,7 +107,7 @@
   <rect class="data" x="770" y="793" width="360" height="150" rx="9"/>
   <text class="label" x="787" y="824">Public-key-only verifier :8081</text>
   <text class="body" x="787" y="852">Authority + observed operations</text>
-  <text class="body" x="787" y="875">Checkpoints + memory approvals</text>
+  <text class="body" x="787" y="875">Optional receipt checkpoints</text>
   <text class="body" x="787" y="898">Read-only on-chain comparisons</text>
   <text class="body" x="787" y="921">Returns coverage + findings to API</text>
   <rect class="data" x="1170" y="793" width="370" height="126" rx="9"/>
@@ -129,7 +123,7 @@
   <path class="evidence" d="M210 793 V775 H950 V793"/>
   <text class="note" x="435" y="769">Receipt / batch bundle from the backend</text>
   <path class="witness" d="M360 901 H385 V976 H1355 V919"/>
-  <text class="note" x="480" y="969">Checkpoint writes + memory-head confirmation; required in complete-evidence mode</text>
+  <text class="note" x="480" y="969">Receipt checkpoint writes when configured; required in complete-evidence mode</text>
 
   <rect class="plane" x="32" y="1027" width="1536" height="104" rx="12"/>
   <text class="mode" x="54" y="1054">DEVELOPMENT: REQUIRE_COMPLETE_EVIDENCE=false</text>
@@ -137,5 +131,5 @@
   <text class="mode" x="835" y="1054">HARDENED: REQUIRE_COMPLETE_EVIDENCE=true</text>
   <text class="body" x="835" y="1079">Configured capabilities + witnessing + sealed / anchored final verification.</text>
   <text class="note" x="54" y="1111">Solid blue: calls / data. Dashed green: signed evidence. Dashed orange: witness requests. Return paths and some writes omitted for clarity.</text>
-  <text class="note" x="48" y="1150">Local services share an operator. Authenticity is not truth; expiry is not deletion. Host confinement, independent ownership and live-service evaluation remain external requirements.</text>
+  <text class="note" x="48" y="1150">Local services share an operator. Authenticity is not truth. Host confinement, independent ownership and live-service evaluation remain external requirements.</text>
 </svg>
