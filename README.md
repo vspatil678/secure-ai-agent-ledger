@@ -351,3 +351,50 @@ artifacts, and secret directories are intentionally excluded.
 | UI | [frontend](frontend/README.md) |
 | Evaluation and tests | [evaluation](evaluation/README.md), [backend tests](backend/tests/README.md), [root tests](tests/README.md) |
 | Other project folders | [docs](docs/README.md), [verification](verification/README.md), [editor settings](.vscode/README.md) |
+
+### run locally
+1- docker desktop should up and running
+
+<img width="1941" height="1058" alt="image" src="https://github.com/user-attachments/assets/b2f0e78c-52fa-4851-a692-65decc22d2d7" />
+
+2- Open Terminal 1 and run --> python -m uvicorn backend.app.main:app --reload --port 8080
+<img width="1596" height="314" alt="image" src="https://github.com/user-attachments/assets/adce6641-5ce0-4de0-9c69-5c817436722b" />
+
+check local swagger up and running 
+URL: http://127.0.0.1:8080/docs
+<img width="1460" height="803" alt="image" src="https://github.com/user-attachments/assets/a94f9158-316d-4db1-b821-f8ee4f13dc21" />
+3- Open Terminal 2 and run --> .\.venv\Scripts\python.exe -m uvicorn observation.service:create_app --factory --host 127.0.0.1 --port 8082 --env-file "$env:LOCALAPPDATA\secure-ai-agent-ledger-observer\observer.env"
+<img width="1613" height="376" alt="image" src="https://github.com/user-attachments/assets/3664223a-6391-4e2c-9e05-349a9650a9f0" />
+4-Open Terminal 3 and run --> .\.venv\Scripts\python.exe -m uvicorn verification.service:create_app --factory --host 127.0.0.1 --port 8081 --env-file "$env:LOCALAPPDATA\secure-ai-agent-ledger-observer\verifier.env"
+<img width="1412" height="272" alt="image" src="https://github.com/user-attachments/assets/4d971d2d-796c-4e21-a736-dfd15ae6a14a" />
+5- Open Terminal 4 
+  * navigate to frontend then navigate to ledger-dashboard to run frontend application
+  * run --> ng build
+  * run --> npm start
+<img width="889" height="513" alt="image" src="https://github.com/user-attachments/assets/760eef6a-fdbc-4dab-85bc-a5cf3a72ceef" />
+
+local application should up and running in --> http://localhost:4200/
+
+<img width="1310" height="779" alt="image" src="https://github.com/user-attachments/assets/071916b0-d45e-4b0c-b5fa-836a7ae7298c" />
+
+<img width="1543" height="836" alt="image" src="https://github.com/user-attachments/assets/bf5b1000-485d-4885-8532-d443225226e9" />
+
+<img width="1512" height="802" alt="image" src="https://github.com/user-attachments/assets/25ae021b-677e-4e76-8211-2c8bafd3f117" />
+
+<img width="1507" height="886" alt="image" src="https://github.com/user-attachments/assets/bbf1c4bf-9fc7-44b3-a3e8-8de5b1e25bbf" />
+
+<img width="1492" height="807" alt="image" src="https://github.com/user-attachments/assets/165c2876-a43b-46e5-97c0-632711d6cb5a" />
+
+<img width="1528" height="450" alt="image" src="https://github.com/user-attachments/assets/6ba3808d-8880-41bb-9510-2ecfc05c654b" />
+
+### test simulation
+# edit receipt
+<img width="1507" height="558" alt="image" src="https://github.com/user-attachments/assets/3b674ec8-1ae5-4c6a-9396-a1871ff1b002" />
+
+# delete middle receipt
+<img width="1513" height="564" alt="image" src="https://github.com/user-attachments/assets/d0f6eb00-1b19-4c2f-96e0-c59b76d87399" />
+
+# delete newest request
+<img width="1519" height="565" alt="image" src="https://github.com/user-attachments/assets/6d79147e-d06f-4ff4-a473-d9e041863120" />
+
+
